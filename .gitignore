@@ -19,3 +19,6 @@ report/*.toc
 report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
+
+# Compiled report (build locally from P_report.tex)
+report/*.pdf

@@ -8,7 +8,7 @@ Analysis of sEMG data from the forearm: classifying finger movements (NinaPro DB
 | `Part_2.ipynb` | DB1, 27 subjects: cross-subject feature comparison, training on 26 subjects, leave-one-subject-out CV, effect of the number of training subjects |
 | `Part_3.ipynb` | NinaPro DB8, subject 1 (`S1_E1_A1.mat`): EMG/glove preprocessing, time-series split by repetition, sliding windows, features and their correlation, `MultiOutputRegressor(HistGradientBoostingRegressor)` for joint angles 3, 6, 8, 11, 14 |
 
-The notebooks are run in order. Part 2 reads `results_part1.json`, which Part 1 writes. Each notebook saves its report figures in `figures/`. The report is `report/P_report.pdf`; its source `report/P_report.tex` compiles with XeLaTeX.
+The notebooks are run in order. Part 2 reads `results_part1.json`, which Part 1 writes. Each notebook saves its report figures in `figures/`. The report source is `report/P_report.tex`; compile it with XeLaTeX (`xelatex P_report.tex` in `report/`) to get `P_report.pdf`, which is not tracked by git.
 
 **Data (not included):** download NinaPro DB1 and DB8 and place them, relative to the repository root, at `Data/DB1/s<k>/S<k>_A1_E1.mat` for k = 1..27, and `Data/DB8/S1_E1_A1.mat`.
 
