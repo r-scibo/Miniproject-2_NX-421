@@ -1,0 +1,16 @@
+# Versions used to produce the results in the report.
+name: nx421-mp2
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy=2.3
+  - scipy=1.15
+  - pandas=3.0
+  - matplotlib=3.11
+  - seaborn=0.13
+  - scikit-learn=1.9
+  - joblib=1.6
+  - jupyterlab
+  - ipykernel
+  - nbconvert

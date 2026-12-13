@@ -1,0 +1,46 @@
+{
+ "best_params": {
+  "l2_regularization": 0.0,
+  "learning_rate": 0.3,
+  "max_leaf_nodes": 7,
+  "min_samples_leaf": 50
+ },
+ "results": {
+  "default": {
+   "acc": 0.7812238055322716,
+   "bal_acc": 0.7695738943177545,
+   "macro_f1": 0.7679271298286063,
+   "trial_acc": 0.9444444444444444
+  },
+  "tuned": {
+   "acc": 0.8000838222967309,
+   "bal_acc": 0.7926968392644539,
+   "macro_f1": 0.7913515702662773,
+   "trial_acc": 0.9444444444444444
+  }
+ },
+ "summary": {
+  "CV accuracy": {
+   "all 60 features": 0.8480670599008626,
+   "MI, k=30": 0.8325670932162923,
+   "PCA, 15 comp.": 0.7822842471833363
+  },
+  "test window acc.": {
+   "all 60 features": 0.8000838222967309,
+   "MI, k=30": 0.7896060352053647,
+   "PCA, 15 comp.": 0.8319362950544845
+  },
+  "test trial acc.": {
+   "all 60 features": 0.9444444444444444,
+   "MI, k=30": 0.9444444444444444,
+   "PCA, 15 comp.": 0.9722222222222222
+  }
+ },
+ "grid_best_cv": 0.8480670599008626,
+ "preproc_cv": {
+  "no smoothing": 0.772932673219838,
+  "moving average 250 ms": 0.7826296244896193,
+  "low-pass 1 Hz": 0.8171150776286693
+ },
+ "trial_feature_cv": 0.8095238095238094
+}

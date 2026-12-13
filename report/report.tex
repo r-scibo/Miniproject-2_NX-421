@@ -1,0 +1,146 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Arial}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{array}
+\graphicspath{{../figures/}}
+\setlist{nosep,leftmargin=1.2em}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\titlespacing*{\subsubsection}{0pt}{4pt}{1pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries NX-421 Mini-project 2 -- Decoding hand movements from EMG with gradient boosting}\\[3pt]
+{\normalsize Variant 3 (gradient boosting) -- Group [letter] -- [Name 1], [Name 2], [Name 3]}
+\end{center}
+
+\section*{Dataset and motivation}
+Myoelectric prostheses decode the intended hand movement from surface EMG (sEMG) recorded on the forearm. We use the NinaPro benchmark (Atzori et al., 2014). \textbf{DB1} (Parts 1--2) holds 27 intact subjects. Ten Otto Bock electrodes record the forearm: channels 1--8 form a ring at the radio-humeral joint, and 9--10 lie on the finger flexors and extensors. The electrodes deliver an amplified, band-passed, \emph{RMS-rectified} signal at 100\,Hz. In exercise~1 the subjects repeat 12 finger movements 10 times each: flexion and extension of the index, middle, ring and little fingers, and thumb adduction, abduction, flexion and extension. \textbf{DB8} (Part 3) provides raw sEMG together with glove joint angles. Our variant uses \textbf{gradient boosting} (scikit-learn's \texttt{HistGradientBoostingClassifier}/\texttt{Regressor} in all parts), an additive model of shallow regression trees, each fitted to the gradient of the loss of the current ensemble. Methods follow labs 7 and 10--12; the code is in \texttt{Part\_1/2/3.ipynb}.
+
+\section{Part 1 -- Single-subject classification (DB1, subject 2)}
+
+\subsection*{1) Visualisation and preprocessing}
+The recording (1007\,s) contains all 120 trials. We use the relabelled \texttt{restimulus}/\texttt{rerepetition}, which remove the subject's reaction time, so trials last 2.0--5.2\,s. Quality checks followed lab 10b (Appendix Fig.~\ref{fig:appP1}). No channel saturates: each reaches its maximum in a single sample. Some channels stay constant for up to 2.8\,s, always at 0.0024\,V, which is one quantisation step, i.e.\ a silent muscle; a frozen electrode would hold an arbitrary value. Every trial's channel pattern correlates with its movement's median pattern ($r\ge0.91$); a robust $z$-test flags only isolated values on the weak channels 5--7, which are still modulated by the movements. \textbf{The data are reasonable and no trial was removed}; removal would also unbalance an already small dataset. Because the hardware already band-passed and RMS-rectified the signal at $f_s=100$\,Hz, the lab-10a band-pass (5--500\,Hz) and 50\,Hz notch are impossible and unnecessary: 96--99\,\% of the power lies below 5\,Hz. We only smooth the envelope, with the paper's DB1 filter (1st-order Butterworth low-pass at 1\,Hz, zero phase). On validation data it beat the 250\,ms moving average of lab 11 and no smoothing (window accuracy 81.7 vs 78.3 vs 77.3\,\%).
+
+\subsection*{2) Training, validation and test sets}
+Windows from the same trial are nearly identical, so a random split would leak information. We split \textbf{by repetition}, as in the paper. The \textbf{test set} is repetitions 2, 5 and 7 (30\,\%), used once for the final estimate on unseen repetitions. Repetitions 1, 3, 4, 6, 8, 9 and 10 give the \textbf{training sets}, which fit the trees, and the \textbf{validation sets}, through leave-one-repetition-out cross-validation (CV, 7 folds). The validation sets choose the preprocessing, hyperparameters and number of features; a score measured on data used for these choices would be optimistic, which is why a separate test set is needed.
+
+\subsection*{3) Features}
+A prosthesis must decide every few tens of ms, so each trial is cut into \textbf{200\,ms windows with a 50\,ms step} (Englehart \& Hudgins, 2003). This gives 7\,948 windows, enough samples for the trees: 5\,562 for training instead of 84 trials. Per window and channel we compute 6 features (60 in total). \textbf{MAV} and \textbf{RMS} measure contraction intensity. \textbf{STD} and waveform length (\textbf{WL}) capture how fast activation changes (onset or release). \textbf{MaxAV} is the peak activation. \textbf{nMAV} (MAV divided by its sum over channels) is the relative spatial pattern, independent of effort. Zero crossings and slope-sign changes count raw-EMG oscillations and are meaningless on this envelope. In Fig.~\ref{fig:p1}A, \textbf{between repetitions}, each movement shows the same channel pattern: a repetition's pattern correlates with the mean of the others with $r=0.97$. Amplitude varies more (coefficient of variation 33\,\%; 23\,\% for nMAV), because force, speed and duration differ between repetitions and fatigue or electrode shifts change the gain. \textbf{Between channels} values differ strongly: channels 1, 2 and 9 dominate and 5--7 stay low. Each electrode covers different muscles at a different depth and impedance, and different movements recruit different muscles. For 8 of the 10 channels, the variance of MAV between movements is 2.5--6.4 times its variance between repetitions. Amplitude features of a channel are redundant ($r\approx1$ between MAV, RMS and MaxAV).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.65\textwidth]{P1_features_heatmap.png}\\[-2pt]{\small\textbf{A}}\\[1pt]
+\begin{minipage}[b]{0.28\textwidth}\centering\includegraphics[width=\linewidth]{P1_confusion.png}\\{\small\textbf{B}}\end{minipage}\hfill
+\begin{minipage}[b]{0.62\textwidth}\centering\includegraphics[width=\linewidth]{P1_feature_selection.png}\\{\small\textbf{C}}\end{minipage}
+\caption{Part 1. \textbf{(A)} Trial-averaged features of the 120 trials (z-scored per feature), grouped by movement (10 repetitions each). \textbf{(B)} Test confusion matrix of the tuned model (\% of windows per true movement). \textbf{(C)} MI between each feature and the movement (training set), and CV accuracy against the number of MI-selected features or PCs.}
+\label{fig:p1}
+\end{figure}
+
+\subsection*{4--5) Classification, hyperparameters and performance}
+\texttt{GridSearchCV} over the 7 CV folds explored the learning rate (0.03--0.6), the number of leaves (3--31), the minimum number of windows per leaf (20--100) and the L2 penalty, with 300 iterations. The best model has learning rate 0.3, 7 leaves, 50 windows per leaf and no L2 penalty. It raises the validation accuracy from 81.7\,\% (default) to \textbf{84.8\,\%}. Small trees with large leaves regularise the model. \textbf{Metric: accuracy}, the NinaPro benchmark metric. With balanced classes it is unbiased and close to the balanced accuracy (79.3\,\%). Chance is 8.3\,\%. We complement it with the confusion matrix and the \textbf{trial accuracy}, a majority vote over the windows of each trial. On the test repetitions the tuned model reaches \textbf{80.0\,\% of windows} (default 78.1\,\%, macro-F1 0.79) and \textbf{94.4\,\% of trials} (34/36). This is satisfactory: 10 times chance and in line with DB1 benchmarks (75\,\% for all 52 movements in the paper). Errors are physiologically plausible (Fig.~\ref{fig:p1}B). Neighbouring extensions share the extensor digitorum (index ext.\ $\to$ middle ext.\ 24\,\%). Thumb movements are confused with each other (thumb ext.\ $\to$ add.\ 29\,\%) because several thumb muscles lie in the hand or deep in the forearm. One error every five windows would still be noticeable in real-time control, and the gap between training (100\,\%) and test accuracy shows overfitting.
+
+\subsection*{6) Feature selection and dimensionality reduction}
+Both methods sit in a \texttt{Pipeline}, so they are fitted inside the CV folds. CV accuracy plateaus as features are added (Fig.~\ref{fig:p1}C), so we chose the size with the one-standard-error rule: the smallest model within one SE of the best. \textbf{Mutual information} (\texttt{SelectKBest}) ranks first the nMAV pattern (channels 3, 4, 1) and the amplitude of channels 3--5 and 9, and last STD and WL. Keeping $k=30$ features gives CV 83.3\,\% and test 79.0\,\% (94.4\,\% of trials). \textbf{PCA} keeps 15 standardised components (95\,\% of the variance) and gives CV 78.2\,\% and test 83.2\,\% (97.2\,\% of trials). \textbf{There is no reliable improvement.} MI matches the full model with half the features, because amplitude features are redundant. For PCA, CV and test disagree, and both differences lie within the variability between repetitions (CV SD 5.5\,\%; per-repetition test accuracy 74--88\,\%). PCA may help on test by giving the axis-aligned trees oblique channel combinations (overall effort vs.\ pattern) that are robust to amplitude changes. Gradient boosting already selects features implicitly at each split, and 60 features pose no dimensionality problem for 5\,562 windows. The benefits are a more compact model and insight into the informative channels.
+
+\section{Part 2 -- Generalisation across subjects (DB1, 27 subjects)}
+\textbf{1) Preprocessing.} The Part 1 pipeline was applied unchanged (226\,837 windows). All subjects have 120 trials (1.8--6.0\,s) and no silent electrode. Brief amplifier saturation affects $\le$0.01\,\% of the samples, so again no trial was removed.
+
+\textbf{2) Features across subjects} (Fig.~\ref{fig:p2}A). Amplitudes differ hugely. A channel's median MAV varies 16--370-fold across subjects; channel 1, for example, is 0.7--1.0\,V in subjects 2, 14, 20 and 24 and 0.003--0.006\,V in subjects 5--7 and 9--11. The dominant electrode also changes between subjects (channel 1, 2, 7, 8 or 10). Forearm anatomy, fat thickness, impedance and band rotation differ between people. Some structure is shared: the same extrinsic finger muscles are used, and channels 7, 8 and 10 are active in most subjects. Movement-specific nMAV patterns, however, correlate only weakly between subjects ($r=0.22\pm0.19$), against $0.97\pm0.02$ between halves of one subject's repetitions. The same movement is encoded differently in different people.
+
+\textbf{3) Training on 26 subjects, testing on subject 2} (same test trials as Part 1). Hyperparameters were re-tuned by subject-grouped CV (\texttt{GroupKFold}) on the 26 training subjects. The grid was flat (24--26\,\%), and the most regularised trees (3 leaves, $\ge$1000 windows per leaf) were marginally best. scikit-learn's automatic early stopping was disabled to keep Part 1's model. The pooled decoder recognises only \textbf{12.4\,\%} of subject 2's windows (16.7\,\% of trials), against \textbf{80.0\,\%} (94.4\,\%) when trained on the subject itself. Adding subject 2's own training repetitions to the pool even \emph{lowers} the score to 49.8\,\%: they are only 3\,\% of the data, and the trees learn the conflicting patterns of the others (negative transfer). Weighting them to count as much as all the other subjects together gives \textbf{80.9\,\%} (97.2\,\% of trials).
+
+\textbf{4) Leave-one-subject-out CV} (Fig.~\ref{fig:p2}B). Over the 27 folds the cross-subject decoder reaches \textbf{27.9\,$\pm$\,8.7\,\%} (range 12--49\,\%; 34\,\% of trials), against \textbf{88.2\,$\pm$\,4.6\,\%} (97.5\,\% of trials) for subject-specific models on the same test repetitions (Wilcoxon $p<10^{-7}$). All folds beat chance (some information is shared), but a generic decoder needs calibration. Generalisation varies a lot: subjects 17, 25 and 26 transfer best (44--49\,\%), while 2, 7 and 9 stay at 12--15\,\%. Their own decoders work (80--92\,\%), so their patterns are simply atypical (Spearman $\rho=0.36$ between LOSO accuracy and pattern similarity to the others, $p=0.07$). Z-scoring the features within each subject needs only unlabelled data of the new user. It removes gain differences, raising LOSO to \textbf{34.2\,$\pm$\,9.2\,\%} ($p<10^{-6}$), but it cannot correct differences in spatial pattern.
+
+\textbf{5) Number of training subjects} (Fig.~\ref{fig:p2}C, test subject 27). Training on subjects 1..$k$, the accuracy stays near 10\,\% up to $k\approx10$ and reaches $\approx$20\,\% at $k=19$--26. It is not monotonic, since subjects differ in similarity to subject 27. Averaged over 10 random orders it rises steadily (11\,$\to$\,20\,\%) with shrinking variance. With z-scored features it is higher and still rising (19\,$\to$\,30\,\%). All curves stay far below the 85\,\% that subject 27 reaches with its own data. \textbf{Implications:} more subjects cover more anatomical and placement variability, so cross-subject decoding improves and becomes more stable. The gain per subject is small, however, and with few subjects the result depends on chance similarity. \textbf{Ideal training set:} (i) a short calibration recording from the user (7 repetitions already give 88\,\%); (ii) a large, diverse pool of users recorded with a standardised electrode placement, used as weighted extra data or pre-training; (iii) per-user normalisation or domain adaptation; (iv) for prosthetic use, amputee data from several sessions and arm positions.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.86\textwidth]{P2_features_subjects.png}\\[-2pt]{\small\textbf{A}}\\[1pt]
+\begin{minipage}[b]{0.56\textwidth}\centering\includegraphics[width=\linewidth]{P2_loso.png}\\{\small\textbf{B}}\end{minipage}\hfill
+\begin{minipage}[b]{0.36\textwidth}\centering\includegraphics[width=\linewidth]{P2_learning_curve.png}\\{\small\textbf{C}}\end{minipage}
+\caption{Part 2. \textbf{(A)} $\log_{10}$ median MAV per channel and subject; nMAV pattern of index flexion in each subject; correlation of movement-specific patterns between and within subjects. \textbf{(B)} Test accuracy per subject for within-subject, LOSO, and LOSO z-scored decoders (repetitions 2, 5, 7). \textbf{(C)} Accuracy on subject 27 against the number of training subjects (subjects 1..$k$, z-scored, and 10 random orders).}
+\label{fig:p2}
+\end{figure}
+
+\section{Part 3 -- Regression of finger joint angles (DB8, subject 1)}
+\subsection*{1) Visualisation, preprocessing and split}
+The file holds 1146\,s of sEMG from 16 Delsys electrodes on the right forearm, recorded at 1111\,Hz and upsampled to 2\,kHz. The angles come from an 18-sensor glove on the \emph{left} hand, because the 9 movements are mirrored bilaterally (10 repetitions each). The target sensors move as expected (6 in index, 8 in middle, 11/14 in ring+little flexion, 3 in thumb movements and grasps). The Welch PSD (Appendix Fig.~\ref{fig:appP3}) has nearly no power above 450\,Hz and shows narrow \emph{dips} at 50\,Hz harmonics, so the providers had already removed power-line noise. We band-passed the EMG at 20--450\,Hz (4th-order Butterworth, zero phase) against motion artefacts and out-of-band noise. The glove has no spikes, but its values are refreshed only every $\approx$38\,ms, which produces staircase steps of up to 46$^\circ$. We low-passed the \emph{targets} at 5\,Hz (zero phase), above the bandwidth of finger kinematics; the decoder inputs stay causal. \textit{Time-series split.} Each movement's repetitions are consecutive, so a final 20\,\% block would contain only the last movements, and a random split would leak through overlapping windows. We split \textbf{by repetition, in chronological order within each movement}. Each block is one repetition plus the rest that follows it, kept contiguous. Repetitions \textbf{1--6} train the model, \textbf{7--8} validate it and \textbf{9--10} test it, so testing is always \emph{later} in time than training. Windows never straddle two sets; the scaler is fitted on training data.
+
+\subsection*{2--3) Windows and features}
+We use \textbf{200\,ms windows with a 50\,ms step}; the target is the angle at the end of each window. With computation, the delay stays below the $\approx$300\,ms acceptable for prostheses; 400 samples give stable estimates and the step 20 decisions per second. On validation, 100\,ms windows were worse (R$^2$ 0.73) and 300\,ms barely better (0.77 vs 0.755) for 100\,ms more delay. Per channel we compute \textbf{MAV, RMS, WL, ZC, SSC} (Hudgins et al., 1993; ZC and SSC thresholded at 0.5 times the noise level at rest) and the \textbf{mean frequency (MNF)}: 96 features, standardised on the training set. Their correlation (Fig.~\ref{fig:p3}A) shows strong redundancy. MAV, RMS and WL of a channel are almost identical ($r=0.97$--$0.99$, all measure energy), and SSC ($r\approx0.75$) and ZC ($\approx0.5$) follow the amplitude because more crossings exceed the threshold when the signal is larger. Only MNF is independent of amplitude ($r\approx0$) and adds spectral information. Channels are correlated as well (MAV: mean $r=0.66$, up to 0.97), through crosstalk between neighbouring electrodes and flexor--extensor co-activation. The features thus span few independent dimensions, which hurts linear regression more than trees.
+
+
+\subsection*{4--5) Regression, metric and performance}
+\texttt{MultiOutputRegressor(HistGradientBoostingRegressor)} fits one ensemble per joint. Out of 72 combinations, validation selected learning rate 0.03, 500 iterations, 31 leaves and 100 windows per leaf (R$^2$ 0.755; defaults 0.743). It was refitted on repetitions 1--8 and tested once on 9--10 (reference: lab-12 linear regression). \textbf{Metrics:} the \textbf{RMSE in degrees} is the interpretable angular error of the hand and penalises large errors. \textbf{R$^2$} is normalised by each angle's variance, so it can compare joints with different ranges of motion (0 = always predicting the mean). On the test set gradient boosting reaches \textbf{R$^2$ 0.79 and RMSE 13.6$^\circ$} (Pearson $r=0.89$), against 0.65 and 17.6$^\circ$ for linear regression. It follows the timing and intermediate angles of every movement (Fig.~\ref{fig:p3}B), whereas the linear model over- and under-shoots because the EMG--angle relation is non-linear. Remaining errors: underestimated extreme flexions, resting postures that vary without any EMG to reveal them, and jitter from decoding windows independently. Training R$^2$ (0.96) shows some overfitting. With errors of $\approx$11\,\% of each joint's range, the decoder is satisfactory for proportional control, including half-closed hands. It is not yet precise enough for fine positioning: middle-finger and tripod-grip errors reach 20--30$^\circ$.
+
+\begin{figure}[!tb]
+\centering
+\begin{minipage}[b]{0.25\textwidth}\centering\includegraphics[width=\linewidth]{P3_feature_corr.png}\\{\small\textbf{A}}\end{minipage}\hfill
+\begin{minipage}[b]{0.60\textwidth}\centering\includegraphics[width=\linewidth]{P3_per_joint.png}\\{\small\textbf{C}}\end{minipage}\\[1pt]
+\includegraphics[width=0.70\textwidth]{P3_predictions_compact.png}\\[-2pt]{\small\textbf{B}}
+\caption{Part 3. \textbf{(A)} Correlation of the 96 standardised features (blocks: MAV, RMS, WL, ZC, SSC, MNF $\times$ 16 channels). \textbf{(B)} True and predicted angles on the test repetitions of movements 3--9 (9th and 10th repetitions, concatenated). \textbf{(C)} Test R$^2$ per joint (labels: RMSE) and RMSE per joint and movement (1 thumb flex., 2 thumb abd., 3 index, 4 middle, 5 ring+little, 6 pointer, 7 cylindrical, 8 lateral, 9 tripod grip).}
+\label{fig:p3}
+\end{figure}
+
+
+\subsection*{6) Stability across fingers}
+\textbf{Performance is not stable across fingers} (Fig.~\ref{fig:p3}C). R$^2$ rises from the thumb (0.70) and the index and middle fingers (0.75) to the ring (0.84) and little finger (0.89). In degrees the thumb has the smallest error (8.6$^\circ$) and the middle finger the largest (19.1$^\circ$); relative to the range of motion all fingers are at 9--12\,\%. \textbf{Thumb:} its range of motion is small (SD 16$^\circ$, against 25--38$^\circ$ for the fingers), so the same error yields a lower R$^2$. Many thumb muscles lie in the hand (thenar muscles, adductor pollicis) or deep in the forearm, out of reach of surface electrodes, and sensor 3 mixes several degrees of freedom. \textbf{Ring and little:} they move together ($r=0.94$) with large, reproducible flexions (ring+little movement, all grasps), driven by strong ulnar compartments whose signal serves both fingers. \textbf{Index and middle} also move independently, next to neighbouring compartments. The middle finger fails mostly in its own flexion (30$^\circ$), where the ring finger follows it involuntarily by a variable amount (enslaving; 25$^\circ$ error on the ring), and in the tripod grip. Finally, EMG (right arm) and angles (left hand) come from different hands, so asymmetries of the mirrored movements count as error.
+
+\newpage
+\section*{Appendix -- additional figures}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{P1_quality_heatmap.png}
+\caption{Part 1 quality control (lab 10b): $\log_{10}$ mean EMG per channel (rows) and repetition (columns) for each movement of subject 2. Rows are homogeneous and no repetition stands out.}
+\label{fig:appP1}
+\end{figure}
+\vspace{-8pt}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.70\textwidth]{P1_preproc.png}
+\caption{Part 1 preprocessing: one trial (index flexion, repetition 1; green = relabelled movement) showing the electrode RMS signal, a 250\,ms moving average and the 1\,Hz low-pass used.}
+\end{figure}
+\vspace{-8pt}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{P3_psd.png}
+\caption{Part 3: Welch PSD of the raw and band-passed sEMG (median over channels) and 10\,s of channel 1. Note the narrow dips at 50\,Hz harmonics (interference already removed) and the absence of signal above 555\,Hz (original sampling rate 1111\,Hz).}
+\label{fig:appP3}
+\end{figure}
+
+\footnotesize
+\textbf{Contributions.}
+[To be completed: contribution of each group member.] \textbf{Use of AI.} Code, analyses and text were drafted with the help of Claude (Anthropic, 2026), a large language model, and were checked by the authors.
+
+\textbf{References.} Anthropic (2026). \textit{Claude} (Opus 5.5) [Large language model]. https://claude.ai \quad
+Atzori M.\ et al.\ (2014) Electromyography data for non-invasive naturally-controlled robotic hand prostheses. \textit{Sci.\ Data} 1:140053. \quad
+Englehart K., Hudgins B.\ (2003) A robust, real-time control scheme for multifunction myoelectric control. \textit{IEEE Trans.\ Biomed.\ Eng.} 50:848--854. \quad
+Hudgins B., Parker P., Scott R.N.\ (1993) A new strategy for multifunction myoelectric control. \textit{IEEE Trans.\ Biomed.\ Eng.} 40:82--94. \quad
+Krasoulis A.\ et al.\ (2019) Effect of user practice on prosthetic finger control with an intuitive myoelectric decoder. \textit{Front.\ Neurosci.} 13:891.
+
+\end{document}

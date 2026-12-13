@@ -1,0 +1,21 @@
+# Datasets (NinaPro, not redistributed; must not be submitted)
+Data/
+
+# Course material and private notes
+Miniproject 2026.pdf
+Electromyography Data paper.pdf
+goal.md
+
+# OS / editor / Python
+.DS_Store
+__pycache__/
+.ipynb_checkpoints/
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
