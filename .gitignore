@@ -1,24 +1,67 @@
-# Datasets (NinaPro, not redistributed; must not be submitted)
-Data/
+# Datasets
+/Data/
+/data/
+datasets/
+*.mat
 
-# Course material and private notes
+# Course material, references and private work
 Miniproject 2026.pdf
 Electromyography Data paper.pdf
 goal.md
+Lectures/
+References/
+NX-421-releases-main/
+Part3_Solution/
+Claude_Comparison/
+notes/
+*Audit*.md
+*audit*.md
+*_notes.md
 
-# OS / editor / Python
+# OS, Python and notebooks
 .DS_Store
 __pycache__/
+*.py[cod]
+.venv*/
+venv/
+env/
+.conda/
+.pytest_cache/
 .ipynb_checkpoints/
+
+# Local Part 3 outputs
+/part3/results/
+/part3/figures/
+/part3/Part3_executed.ipynb
+*_executed.ipynb
+*.npy
+*.npz
+*.joblib
+*.pkl
+*.pickle
+*.onnx
+*.pt
+*.pth
+
+# Temporary outputs and logs
+tmp/
+temp/
+logs/
+*.tmp
+*.log
 
 # LaTeX build files
 report/*.aux
-report/*.log
+report/*.bbl
+report/*.blg
 report/*.out
 report/*.toc
 report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
+report/*.xdv
 
-# Compiled report (build locally from P_report.tex)
-report/*.pdf
+# Compiled reports and external PDFs. Keep the final Part 3 report panels.
+*.pdf
+!/figures/Part3_2P_Recording.pdf
+!/figures/Part3_2P_Tracking.pdf

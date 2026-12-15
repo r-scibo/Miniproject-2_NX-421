@@ -1,0 +1,7 @@
+# Compact PDF export verified on 64-bit Python 3.13.3 with Arial.
+numpy==2.5.0
+scipy==1.18.1
+pandas==3.0.5
+matplotlib==3.11.2
+fonttools==4.68.0
+pillow==12.2.0

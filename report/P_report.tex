@@ -4,12 +4,12 @@
 \usepackage[margin=1.9cm]{geometry}
 \usepackage{graphicx}
 \usepackage[font=small,labelfont=bf,skip=3pt]{caption}
-\usepackage{subcaption}
 \usepackage{booktabs}
 \usepackage{amsmath,amssymb}
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{float}
+\usepackage{placeins}
 \usepackage{titlesec}
 \usepackage[hidelinks]{hyperref}
 \usepackage{array}
@@ -39,7 +39,7 @@
 \end{center}
 
 \section*{Dataset and motivation}
-Myoelectric prostheses decode the intended hand movement from forearm surface EMG (sEMG). We use the NinaPro benchmark. \textbf{DB1} (Parts 1--2) holds 27 intact subjects recorded by 10 Otto Bock electrodes (1--8 in a ring at the radio-humeral joint, 9--10 on the finger flexors and extensors), which deliver a band-passed, \emph{RMS-rectified} signal at 100\,Hz; in exercise~1 each subject repeats 12 finger movements 10 times. \textbf{DB8} (Part 3) provides raw sEMG with glove joint angles. Our variant, \textbf{gradient boosting} (scikit-learn's histogram-based implementation in all parts), is an additive model of shallow regression trees, each fitted to the gradient of the loss of the current ensemble. The code is in \texttt{Part\_1/2/3.ipynb}.
+Myoelectric prostheses decode the intended hand movement from forearm surface EMG (sEMG). We use the NinaPro benchmark. \textbf{DB1} (Parts 1--2) holds 27 intact subjects recorded by 10 Otto Bock electrodes (1--8 in a ring at the radio-humeral joint, 9--10 on the finger flexors and extensors), which deliver a band-passed, \emph{RMS-rectified} signal at 100\,Hz; in exercise~1 each subject repeats 12 finger movements 10 times. \textbf{DB8} (Part 3) provides raw sEMG with glove joint angles. Our variant, \textbf{gradient boosting} (scikit-learn's histogram-based implementation in all parts), is an additive model of shallow regression trees, each fitted to the gradient of the loss of the current ensemble. The code is in \texttt{Part\_1.ipynb}, \texttt{Part\_2.ipynb} and \texttt{part3/}.
 
 \section{Part 1: Single-subject classification (DB1, subject 2)}
 
@@ -87,32 +87,29 @@ Both methods are chained with the classifier, so they are fitted inside the CV f
 \label{fig:p2}
 \end{figure}
 
-\section{Part 3: Regression of finger joint angles (DB8, subject 1)}
-\subsection*{1) Visualisation, preprocessing and split}
-The file holds 1146\,s of sEMG from 16 Delsys electrodes on the right forearm, recorded at 1111\,Hz and upsampled to 2\,kHz. The angles come from an 18-sensor glove on the \emph{left} hand, because the 9 movements are mirrored bilaterally (10 repetitions each). The target sensors move as expected (6 in index, 8 in middle, 11/14 in ring+little flexion, 3 in thumb movements and grasps). The Welch PSD (Appendix Fig.~\ref{fig:appP3}) has nearly no power above 450\,Hz and shows narrow \emph{dips} at 50\,Hz harmonics, so the providers had already removed power-line noise. We band-passed the EMG at 20--450\,Hz (4th-order Butterworth, zero phase) against motion artefacts and out-of-band noise. The glove has no spikes, but its values are refreshed only every $\approx$38\,ms, which produces staircase steps of up to 46$^\circ$. We low-passed the \emph{targets} at 5\,Hz (zero phase), above the bandwidth of finger kinematics; the decoder inputs stay causal. \textit{Time-series split.} Each movement's repetitions are consecutive, so a final 20\,\% block would contain only the last movements, and a random split would leak through overlapping windows. We split \textbf{by repetition, in chronological order within each movement}. Repetitions \textbf{1--6} train the model, \textbf{7--8} validate it and \textbf{9--10} test it, so testing is always \emph{later} in time than training. Windows never straddle two sets; the scaler is fitted on training data.
-
-\subsection*{2--3) Windows and features}
-We use \textbf{200\,ms windows with a 50\,ms step}; the target is the angle at the end of each window. With computation, the delay stays below the $\approx$300\,ms acceptable for prostheses; 400 samples give stable estimates and the step 20 decisions per second. On validation, 100\,ms windows were worse (R$^2$ 0.73) and 300\,ms barely better (0.77 vs 0.755) for 100\,ms more delay. Per channel we compute \textbf{MAV, RMS, WL, ZC, SSC} (ZC and SSC thresholded at 0.5 times the noise level at rest) and the \textbf{mean frequency (MNF)}: 96 features, standardised on the training set. Their correlation (Fig.~\ref{fig:p3}A) shows strong redundancy. MAV, RMS and WL of a channel are almost identical ($r=0.97$--$0.99$, all measure energy), and SSC ($r\approx0.75$) and ZC ($\approx0.5$) follow the amplitude because more crossings exceed the threshold when the signal is larger. Only MNF is independent of amplitude ($r\approx0$) and adds spectral information. Channels are correlated as well (MAV: mean $r=0.66$, up to 0.97), through crosstalk between neighbouring electrodes and co-activation of flexors and extensors. The features thus span few independent dimensions, which hurts linear regression more than trees.
-
-
-\subsection*{4--5) Regression, metric and performance}
-One gradient-boosting ensemble is fitted per joint. Out of 72 combinations, validation selected learning rate 0.03, 500 iterations, 31 leaves and 100 windows per leaf (R$^2$ 0.755; defaults 0.743). It was refitted on repetitions 1--8 and tested once on 9--10 (baseline: linear regression). \textbf{Metrics:} the \textbf{RMSE in degrees} is the interpretable angular error of the hand and penalises large errors. \textbf{R$^2$} is normalised by each angle's variance, so it can compare joints with different ranges of motion (0 = always predicting the mean). On the test set gradient boosting reaches \textbf{R$^2$ 0.79 and RMSE 13.6$^\circ$} (Pearson $r=0.89$), against 0.65 and 17.6$^\circ$ for linear regression. It follows the timing and intermediate angles of every movement (Fig.~\ref{fig:p3}B), whereas the linear model over- and under-shoots because the relation between EMG and angle is non-linear. Remaining errors: underestimated extreme flexions, resting postures that vary without EMG, and jitter from independent windows. Training R$^2$ (0.96) shows some overfitting. With errors of $\approx$11\,\% of each joint's range, it suits proportional control, including half-closed hands. It is not yet precise enough for fine positioning: middle-finger and tripod-grip errors reach 20--30$^\circ$.
-
-\begin{figure}[!tb]
-\centering
-\begin{minipage}[b]{0.25\textwidth}\centering\includegraphics[width=\linewidth]{P3_feature_corr.png}\\{\small\textbf{A}}\end{minipage}\hfill
-\begin{minipage}[b]{0.60\textwidth}\centering\includegraphics[width=\linewidth]{P3_per_joint.png}\\{\small\textbf{C}}\end{minipage}\\[1pt]
-\includegraphics[width=0.70\textwidth]{P3_predictions_compact.png}\\[-2pt]{\small\textbf{B}}
-\caption{Part 3. \textbf{(A)} Correlation of the 96 standardised features (blocks: MAV, RMS, WL, ZC, SSC, MNF $\times$ 16 channels). \textbf{(B)} True and predicted angles on the test repetitions of movements 3--9 (9th and 10th repetitions, concatenated). \textbf{(C)} Test R$^2$ per joint (labels: RMSE) and RMSE per joint and movement (1 thumb flex., 2 thumb abd., 3 index, 4 middle, 5 ring+little, 6 pointer, 7 cylindrical, 8 lateral, 9 tripod grip).}
-\label{fig:p3}
-\end{figure}
-
-
-\subsection*{6) Stability across fingers}
-\textbf{Performance is not stable across fingers} (Fig.~\ref{fig:p3}C). R$^2$ rises from the thumb (0.70), index and middle (0.75) to the ring (0.84) and little finger (0.89). In degrees the error is smallest for the thumb (8.6$^\circ$) and largest for the middle finger (19.1$^\circ$), but 9--12\,\% of the range for all. \textbf{Thumb:} its range of motion is small (SD 16$^\circ$, against 25--38$^\circ$ for the fingers), so the same error yields a lower R$^2$. Many thumb muscles lie in the hand or deep in the forearm, out of reach of surface electrodes, and sensor 3 mixes several degrees of freedom. \textbf{Ring and little:} they move together ($r=0.94$) with large, reproducible flexions (ring+little, grasps), driven by shared, strong ulnar compartments. \textbf{Index and middle:} the middle finger fails mostly in its own flexion (30$^\circ$), where the ring finger follows it by a variable amount (enslaving; 25$^\circ$ error on the ring), and in the tripod grip. Finally, EMG and angles come from opposite hands, so asymmetries of the mirrored movements count as error.
+\FloatBarrier
+\input{part3}
 
 \section*{Contributions and use of AI}
 \textbf{Contributions.} Riccardo Scibetta: Part 1. Jean El Jamous: Part 2. Erdogan Ergit and Remi Khani: Part 3. \textbf{Use of AI.} We used Claude Opus 5.5 as assistants during the project. They assisted with code structuring and debugging, reviewing our own notebooks for bugs and keeping downstream results consistent. We also used them for writing and formatting: shortening the text, language-editing, and LaTeX formatting. All analysis choices and interpretations are ours. We verified AI-assisted code by inspection and checking its outputs; we reviewed the text and checked it against the course material.
+
+\begin{thebibliography}{9}
+\raggedright
+\bibitem{ninapro-db8}
+NinaPro. \href{https://ninapro.hevs.ch/instructions/DB8.html}{Database 8 guidelines.}
+Acquisition setup, protocol and dataset variables.
+
+\bibitem{krasoulis2019}
+A.~Krasoulis, S.~Vijayakumar and K.~Nazarpour (2019).
+Effect of User Practice on Prosthetic Finger Control With an Intuitive
+Myoelectric Decoder. Frontiers in Neuroscience 13, 891.
+\href{https://doi.org/10.3389/fnins.2019.00891}{doi:10.3389/fnins.2019.00891}.
+
+\bibitem{sklearn-histgradientboosting}
+scikit-learn 1.6.1.
+\href{https://scikit-learn.org/1.6/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html}
+{HistGradientBoostingRegressor documentation.}
+\end{thebibliography}
 
 \newpage
 \section*{Appendix: additional figures}
@@ -127,13 +124,6 @@ One gradient-boosting ensemble is fitted per joint. Out of 72 combinations, vali
 \centering
 \includegraphics[width=0.70\textwidth]{P1_preproc.png}
 \caption{Part 1 preprocessing: one trial (index flexion, repetition 1; green = relabelled movement) showing the electrode RMS signal, a 250\,ms moving average and the 1\,Hz low-pass used.}
-\end{figure}
-\vspace{-8pt}
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.62\textwidth]{P3_psd.png}
-\caption{Part 3: Welch PSD of the raw and band-passed sEMG (median over channels) and 10\,s of channel 1. Note the narrow dips at 50\,Hz harmonics (interference already removed) and the absence of signal above 555\,Hz (original sampling rate 1111\,Hz).}
-\label{fig:appP3}
 \end{figure}
 
 \end{document}
