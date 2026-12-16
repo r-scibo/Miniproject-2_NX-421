@@ -163,7 +163,7 @@ def inspect_training(x, y, tr):
 
 
 def features(windows):
-    """(windows, channels, samples) -> family-major matrix, Week 11 cell 13."""
+    """(windows, channels, samples) -> family-major feature matrix."""
     d = np.diff(windows, axis=-1)
     return np.column_stack([np.abs(windows).mean(-1), np.sqrt(np.mean(windows**2, axis=-1)),
                             np.abs(d).sum(-1), ((d[..., :-1]*d[..., 1:]) < 0).sum(-1)])
