@@ -39,6 +39,12 @@ jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel
 
 Part 2 reads `results_part1.json`, which Part 1 writes. Both notebooks save report figures in `figures/`. They set `OMP_NUM_THREADS=1` and parallelise over CV folds. On a 14-core laptop, Part 1 takes about 10 minutes and Part 2 about 45 minutes.
 
+The report uses redrawn versions of two Part 2 figures (`P2_loso.png`, `P2_learning_curve.png`), drawn at their printed size so that the text stays readable. Run this after `Part_2.ipynb`; it reads `results_part2.json`, replaces the two files in `figures/` and fits no model (a few seconds):
+
+```bash
+python part2_report_figures.py
+```
+
 ## Part 3 · DB8 joint angle regression
 
 Part 3 runs independently of Parts 1 and 2 (about 2 minutes). The decoder checks the expected file size and recording structure of the MAT file.
