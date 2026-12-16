@@ -8,6 +8,13 @@ from IPython.core.interactiveshell import InteractiveShell
 from IPython.utils.capture import capture_output
 
 
+def notebook_path(here):
+    """The single notebook of this folder (its name may change when the code is packaged)."""
+    books = sorted(here.glob("*.ipynb"))
+    assert len(books) == 1, books
+    return books[0]
+
+
 def run():
     os.environ.setdefault("MPLBACKEND", "Agg")  # headless: no plot windows (needed on macOS)
     here = Path(__file__).resolve().parent
@@ -15,9 +22,9 @@ def run():
         os.environ["DB1_DIR"] = str(Path(os.environ["DB1_DIR"]).expanduser().resolve())
     os.chdir(here)
     sys.path.insert(0, str(here))
-    book = nbformat.read(here / "Part2.ipynb", as_version=4)
+    notebook = notebook_path(here)
+    book = nbformat.read(notebook, as_version=4)
     shell = InteractiveShell.instance()
-    executed = here / "Part2_executed.ipynb"
     cells = [cell for cell in book.cells if cell.cell_type == "code"]
     for i, cell in enumerate(cells, 1):
         print(f"Executing {i}/{len(cells)}", flush=True)
@@ -33,8 +40,8 @@ def run():
         for output in captured.outputs:
             cell.outputs.append(nbformat.v4.new_output("display_data", data=output.data, metadata=output.metadata))
     nbformat.validate(book)
-    nbformat.write(book, executed)
-    print(f"Wrote {executed.name}")
+    nbformat.write(book, notebook)
+    print(f"Saved outputs in {notebook.name}")
 
 
 if __name__ == "__main__":

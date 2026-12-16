@@ -13,8 +13,10 @@ def run():
     here = Path(__file__).resolve().parent
     os.chdir(here)
     sys.path.insert(0, str(here))
-    book = nbformat.read(here / "Part3.ipynb", as_version=4)
-    target = here / "Part3_executed.ipynb"
+    books = sorted(here.glob("*.ipynb"))  # the single notebook of this folder (its name may change when packaged)
+    assert len(books) == 1, books
+    target = books[0]
+    book = nbformat.read(target, as_version=4)
     shell = InteractiveShell.instance()
     cells = [c for c in book.cells if c.cell_type == "code"]
     for count, cell in enumerate(cells, 1):

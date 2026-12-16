@@ -32,8 +32,6 @@ env/
 # Local Part 3 outputs
 /part3/results/
 /part3/figures/
-/part3/Part3_executed.ipynb
-*_executed.ipynb
 *.npy
 *.npz
 *.joblib
@@ -70,5 +68,7 @@ report/*.xdv
 /part2/results/
 /part2/cache/
 /part2/figures/
-/part2/Part2_executed.ipynb
 !/figures/Part2_Generalization.pdf
+
+# Built hand-in folder (make_submission.py)
+/submission/
