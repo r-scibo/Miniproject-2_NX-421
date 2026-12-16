@@ -1,11 +1,11 @@
-"""Publish held-out predictions, donor identities, inner scores and descriptive metrics."""
+"""Publish held-out predictions, donor identities and descriptive metrics."""
 import numpy as np
 import pandas as pd
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, confusion_matrix, f1_score
 
 from recordings import LABELS, MATCH, OUT, S
 from endpoint import endpoint
-from experiments import FIXED, PERSONAL, STAGES, orders, split_inner
+from experiments import FIXED, orders
 
 METRICS = ["accuracy", "balanced", "macro_f1", "trial_accuracy"]
 CLASSES = np.arange(1, 13)
@@ -54,7 +54,7 @@ def summarize(tab):
 
 
 def transfer(folder, md):
-    selection, folds, scores, matrices, votes = [], [], [], [], []
+    folds, scores, matrices, votes = [], [], [], []
     ledger = md.copy()
     for s in S:
         outer = get_by_id(folder/f"outer_{s:02}.npz")
@@ -62,23 +62,14 @@ def transfer(folder, md):
         assert np.array_equal(outer["ids"], md.index[md.subject == s])
         assert np.array_equal(own["ids"], md.index[(md.subject == s) & md.rep.isin(MATCH)])
         assert set(outer["donors"]) == set(S)-{s} and own["donors"].tolist() == [s]
-        for fold, (fit, val) in enumerate(split_inner(s), 1):
-            for a in val:
-                for j, n in enumerate(STAGES):
-                    selection.append((s, fold, join_ids(fit), a, n, outer["cv"][a-1, j]))
-        chosen = int(outer["selected"])
-        assert chosen == STAGES[np.nanmean(outer["cv"], axis=0).argmax()]
-        folds.append(dict(target=s, donors=join_ids(outer["donors"]), rounds=chosen,
+        folds.append(dict(target=s, donors=join_ids(outer["donors"]), rounds=FIXED["max_iter"],
                           training_windows=len(md)-len(outer["ids"]), tested=len(outer["ids"])))
-        for source, models in [(outer, ["nested","fixed"]), (own, ["personal","blocked","part1"])]:
+        for source, models in [(outer, ["fixed"]), (own, ["personal","blocked"])]:
             idx = source["ids"]
             base = md.loc[idx]
             for name in models:
-                if name == "part1" and s != 2:
-                    continue
                 pred = source[name]
                 ledger.loc[idx, name] = pred
-                count = {"nested": chosen, "part1": PERSONAL["max_iter"]}.get(name, FIXED["max_iter"])
                 for scope in (["all", "matched"] if source is outer else ["matched"]):
                     take = base.rep.isin(MATCH).to_numpy() if scope == "matched" else np.ones(len(idx),bool)
                     info = base[take]
@@ -86,29 +77,26 @@ def transfer(folder, md):
                     p = pred[take]
                     t = info.trial.to_numpy()
                     result = metrics(y,p,t)
-                    scores.append(dict(subject=s, model=name, subset=scope, rounds=count, **result))
+                    scores.append(dict(subject=s, model=name, subset=scope, rounds=FIXED["max_iter"], **result))
                     cm = confusion_matrix(y,p,labels=CLASSES)
                     for c, row in enumerate(cm, 1):
                         matrices.append([s, name, scope, c, LABELS[c-1], *row])
                 for trial, group in base.assign(pred=pred).groupby("trial"):
                     first = group.iloc[0]
                     votes.append([s,name,trial,first.movement,first.rep,len(group),*vote(group.pred)])
-    for col in ("nested","fixed","personal","blocked","part1"):
+    for col in ("fixed","personal","blocked"):
         ledger[col] = ledger[col].astype("Int8")
     ledger.to_csv(OUT/"transfer_predictions.csv.gz", index=False)
     pd.DataFrame(votes, columns=["subject","model","trial","movement","rep","windows","vote","tie"]
                  ).to_csv(OUT/"trial_votes.csv",index=False)
     pd.DataFrame(matrices, columns=["subject","model","subset","true","label"]+
                  [f"p{i}" for i in CLASSES]).to_csv(OUT/"confusions.csv", index=False)
-    pd.DataFrame(selection, columns=["target","inner_fold","fit_subjects","validation_subject","rounds","acc"]
-                 ).to_csv(OUT/"selection.csv",index=False)
     pd.DataFrame(folds).to_csv(OUT/"folds.csv",index=False)
     tab = pd.DataFrame(scores)
     tab.to_csv(OUT/"metrics.csv", index=False)
     summary = summarize(tab)
     summary.to_csv(OUT/"summary.csv",index=False)
     paired = tab.query("subset == 'matched'").pivot(index="subject",columns="model",values="accuracy")
-    paired["personal_minus_nested"] = paired.personal - paired.nested
     paired["personal_minus_fixed"] = paired.personal - paired.fixed
     paired["blocked_minus_personal"] = paired.blocked - paired.personal
     paired.to_csv(OUT/"paired.csv")

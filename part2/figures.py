@@ -37,7 +37,7 @@ def matrix(model):
 def confusion():
     fig, axes = plt.subplots(1,2,figsize=(9.2,4.45),sharey=True)
     fig.subplots_adjust(left=.13, right=.99, bottom=.18, top=.88, wspace=.08)
-    for ax, model, title in zip(axes,["personal","nested"],["Personal, fixed settings","Transfer, donor-selected"]):
+    for ax, model, title in zip(axes,["personal","fixed"],["Personal, fixed settings","Transfer, fixed settings"]):
         count, cm = matrix(model)
         ax.set_title(f"{title}    {count.trace()/count.sum():.1%}",color=NAVY,weight="bold",fontsize=11)
         ax.imshow(cm, cmap=CMAP, vmin=0, vmax=100, aspect="auto")
@@ -59,7 +59,7 @@ def summary():
     pop = pd.read_csv(OUT/"population.csv").query("subset=='matched'")
     seq = pop[pop.order=="ascending"].sort_values("k")
     mix = pd.read_csv(OUT/"order_stats.csv").query("subset=='matched'").sort_values("k")
-    count, cm = matrix("nested")
+    count, cm = matrix("fixed")
     # Export the exact plotted values in long form.
     values = []
     def series(panel, name, xx, yy):
@@ -110,8 +110,8 @@ def summary():
         spine.set_visible(False)
 
     ax=box(258,26,100,77)
-    ax.vlines(p.subject,100*p.nested,100*p.personal,color="#B9CDD5",lw=.85)
-    for name,color,marker in [("personal",GREEN,"o"),("nested",ORANGE,"s")]:
+    ax.vlines(p.subject,100*p.fixed,100*p.personal,color="#B9CDD5",lw=.85)
+    for name,color,marker in [("personal",GREEN,"o"),("fixed",ORANGE,"s")]:
         ax.scatter(p.subject,p[name]*100,color=color,marker=marker,s=8,zorder=3)
         series("C",name,p.subject,p[name]*100)
     ax.set(xlim=(0,28),ylim=(0,100),xlabel="Held-out subject",yticks=[0,25,50,75,100])

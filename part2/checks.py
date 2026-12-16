@@ -120,36 +120,30 @@ def check_results():
     assert md.equals(a[md.columns]) and md[md.subject==27].reset_index(drop=True).equals(b[md.columns])
     assert np.array_equal(a.personal.notna(), md.rep.isin(MATCH))
     assert np.array_equal(a.blocked.notna(), md.rep.isin(MATCH))
-    assert np.array_equal(a.part1.notna(), md.rep.isin(MATCH) & (md.subject==2))
-    assert a[["fixed","nested"]].notna().all().all()
+    assert a.fixed.notna().all()
     protocol = json.loads((OUT/"protocol.json").read_text())
-    assert not protocol["fixed"]["early_stopping"] and not protocol["personal_S2"]["early_stopping"]
+    # Check the frozen model against the Part 1 grid winner, independently of the training code.
+    assert protocol["fixed"] == dict(learning_rate=0.3, max_iter=300, max_leaf_nodes=7,
+                                   max_depth=None, min_samples_leaf=50, max_bins=255,
+                                   l2_regularization=0.0, early_stopping=False,
+                                   random_state=42, loss="log_loss")
     assert protocol["source"] == sha(Path(__file__).with_name("experiments.py"))
     for name, checksum in protocol["inputs"].items():
         assert sha((CACHE if name.endswith("npy") else OUT)/name)==checksum
     folds = pd.read_csv(OUT/"folds.csv")
-    inner = pd.read_csv(OUT/"selection.csv")
     assert sorted(folds.target)==list(S)
     for r in folds.itertuples():
         donors = set(S) - {r.target}
-        assert set(map(int,r.donors.split()))==donors
+        assert list(map(int, r.donors.split())) == sorted(donors) == protocol["outer"][str(r.target)]
         assert r.training_windows == md.subject.isin(donors).sum()
-        candidate = inner[inner.target==r.target]
-        assert set(candidate.inner_fold)=={1,2} and len(candidate)==26*3
-        for k, f in candidate.groupby("inner_fold"):
-            val = set(f.validation_subject)
-            fit = set(map(int,f.fit_subjects.unique().item().split()))
-            assert len(fit)==len(val)==13 and not (val & fit) and fit|val==donors
-            assert [sorted(fit),sorted(val)] == protocol["outer"][str(r.target)][k-1]
-        score = candidate.pivot(index="validation_subject", columns="rounds",values="acc")
-        assert set(score.index)==donors and list(score.columns)==protocol["stages"]
-        assert score.notna().all().all() and score.mean().idxmax()==r.rounds
-        if r.rounds == protocol["fixed"]["max_iter"]:
-            q = a[a.subject==r.target]
-            assert np.array_equal(q.fixed,q.nested)
+        assert r.tested == (md.subject == r.target).sum()
+        assert r.rounds == protocol["fixed"]["max_iter"]
     tab = pd.read_csv(OUT/"metrics.csv")
     matrices = pd.read_csv(OUT/"confusions.csv").set_index(["subject","model","subset"]).sort_index()
-    assert len(tab) == 27*6+1 and not tab.duplicated(["subject","model","subset"]).any()
+    expected = {(s, "fixed", "all") for s in S}
+    expected.update((s, model, "matched") for s in S for model in ("fixed","personal","blocked"))
+    assert len(tab) == len(expected) and set(zip(tab.subject,tab.model,tab.subset)) == expected
+    assert (tab.rounds == protocol["fixed"]["max_iter"]).all()
     subjects = {int(k):g for k,g in a.groupby("subject")}
     for row in tab.itertuples():
         q = subjects[row.subject]
@@ -173,7 +167,7 @@ def check_results():
             check_metric(q,q[row.column],row)
         assert np.array_equal(b[g.column.iloc[-1]],subjects[27].fixed)
     assert len(curves)==len(protocol["orders"])*26*2
-    return dict(outer_folds=len(folds), inner_subject_scores=len(inner),
+    return dict(outer_folds=len(folds), boosting_rounds=protocol["fixed"]["max_iter"],
                 transfer_summaries=len(tab), curve_summaries=len(curves),
                 sizes=26, orders=len(protocol["orders"]), all_checks_passed=True)
 

@@ -74,7 +74,7 @@ def describe():
 def associations(scores):
     """Post hoc only. Similarity uses target labels, so never pass it to a model."""
     profiles = pd.read_csv(OUT/"reproducibility.csv")
-    held = scores.query("model=='nested' and subset=='all'")[["subject","accuracy"]]
+    held = scores.query("model=='fixed' and subset=='all'")[["subject","accuracy"]]
     frame = profiles.merge(held, on="subject", validate="many_to_one")
     assert len(frame) == 27*len(NAMES)
     rows = []

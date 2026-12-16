@@ -1,4 +1,4 @@
-"""Locked design. The S27 curve always uses the fixed model, never the nested choices."""
+"""Part 1 hyperparameters for all personal, held-out and training-size fits."""
 import hashlib
 import json
 import os
@@ -15,16 +15,11 @@ from threadpoolctl import threadpool_limits
 
 from recordings import CACHE, MATCH, OUT, S, sha
 
-# Small depth-three trees cap interactions. A power-of-two stage budget and
-# 64 quantile bins bound computation. None of these values is fitted on DB1.
-FIXED = dict(learning_rate=0.1, max_iter=64, max_depth=3, max_leaf_nodes=8,
-             max_bins=64, min_samples_leaf=20, l2_regularization=0.0,
+# Part 1 chose these settings using S2 development repetitions. Its small
+# fits ran all 300 rounds. Disable automatic early stopping for larger pools.
+FIXED = dict(learning_rate=0.3, max_iter=300, max_leaf_nodes=7, max_depth=None,
+             min_samples_leaf=50, max_bins=255, l2_regularization=0.0,
              early_stopping=False, random_state=42, loss="log_loss")
-STAGES = (16, 32, 64)
-# Historical comparator only. Part 1 selected these with S2 development trials.
-PERSONAL = dict(learning_rate=0.3, max_iter=300, max_leaf_nodes=7, max_depth=None,
-                min_samples_leaf=50, max_bins=255, l2_regularization=0.0,
-                early_stopping=False, random_state=42, loss="log_loss")
 ORDER_SEEDS = [4211, 4212, 4213]
 
 
@@ -34,21 +29,11 @@ def orders():
                                 for k in ORDER_SEEDS}}
 
 
-def split_inner(target):
-    # Every donor is validated once, with equal weight irrespective of duration.
-    donors = np.array([i for i in S if i != target])
-    halves = np.split(np.random.default_rng(421).permutation(donors), 2)
-    for side in range(2):
-        train, valid = [sorted(map(int, halves[j])) for j in (side, 1-side)]
-        assert set(train).isdisjoint(valid) and set(train + valid) == set(S) - {target}
-        yield train, valid
-
-
 def design():
-    return dict(fixed=FIXED, stages=STAGES, personal_S2=PERSONAL, matched= MATCH,
-                orders=orders(), curve_target=27, inner_seed=421,
-                selection="maximum mean donor accuracy, ties to fewer rounds",
-                outer={s: list(split_inner(s)) for s in S}, sklearn=sklearn.__version__)
+    return dict(fixed=FIXED, matched=MATCH, orders=orders(), curve_target=27,
+                selection="Part 1 settings fixed before Part 2, no retuning",
+                outer={s: [i for i in S if i != s] for s in S},
+                sklearn=sklearn.__version__)
 
 
 def read_arrays():
@@ -58,38 +43,22 @@ def read_arrays():
             md.subject.to_numpy(), md.rep.to_numpy(), md.movement.to_numpy())
 
 
-def fit_predict(x, y, train, test, params, stages):
+def fit_predict(x, y, train, test):
     assert train.any() and test.any() and not (train & test).any()
-    assert set(y[train]) == set(range(1, 13)) and not params["early_stopping"]
-    clf = HistGradientBoostingClassifier(**params)
+    assert set(y[train]) == set(range(1, 13))
+    clf = HistGradientBoostingClassifier(**FIXED)
     clf.fit(x[train], y[train])
-    assert clf.n_iter_ == params["max_iter"] == max(stages)
-    if len(stages) == 1:
-        return {stages[0]: clf.predict(x[test]).astype(np.uint8)}
-    return {i: p.astype(np.uint8) for i, p in enumerate(clf.staged_predict(x[test]), 1)
-            if i in stages}
+    assert clf.n_iter_ == FIXED["max_iter"] and not clf.do_early_stopping_
+    return clf.predict(x[test]).astype(np.uint8)
 
 
 def pooled(data, target):
     x, _, sub, _, y = data
-    cv = np.full((27, len(STAGES)), np.nan)
-    for fit, val in split_inner(target):
-        train = np.isin(sub, fit)
-        test = np.isin(sub, val)
-        assert not (sub[train | test] == target).any()
-        preds = fit_predict(x, y, train, test, FIXED, STAGES)
-        for i in val:
-            sel = sub[test] == i
-            assert np.isnan(cv[i-1]).all()
-            cv[i-1] = [(preds[k][sel] == y[test][sel]).mean() for k in STAGES]
-    assert np.array_equal(np.isnan(cv).all(1), np.arange(1, 28) == target)
-    chosen = STAGES[np.nanmean(cv, axis=0).argmax()]
-    # Later boosting stages cannot change the selected prefix. Both predictions
-    # come from one fit, evaluated only after donor-only selection.
     hold = sub == target
-    result = fit_predict(x, y, ~hold, hold, FIXED, STAGES)
-    return dict(cv=cv, selected=chosen, nested=result[chosen], fixed=result[FIXED["max_iter"]],
-                ids=np.flatnonzero(hold), donors=np.unique(sub[~hold]))
+    donors = np.unique(sub[~hold])
+    assert set(donors) == set(S) - {target}
+    return dict(ids=np.flatnonzero(hold), donors=donors,
+                fixed=fit_predict(x, y, ~hold, hold))
 
 
 def personal(data, target):
@@ -97,14 +66,9 @@ def personal(data, target):
     test = (sub == target) & np.isin(rep, MATCH)
     train = (sub == target) & ~test
     assert set(rep[train]).isdisjoint(rep[test])
-    out = dict(ids=np.flatnonzero(test), donors=[target])
-    for name, array, cfg in [("personal", x, FIXED), ("blocked", z, FIXED),
-                             ("part1", x, PERSONAL)]:
-        if name == "part1" and target != 2:
-            continue
-        n = cfg["max_iter"]
-        out[name] = fit_predict(array, y, train, test, cfg, (n,))[n]
-    return out
+    return dict(ids=np.flatnonzero(test), donors=[target],
+                personal=fit_predict(x, y, train, test),
+                blocked=fit_predict(z, y, train, test))
 
 
 def curve(data, donors):
@@ -112,8 +76,7 @@ def curve(data, donors):
     assert 27 not in donors and len(set(donors)) == len(donors)
     train, test = np.isin(sub, donors), sub == 27
     assert set(sub[train]) == set(donors)
-    n = FIXED["max_iter"]
-    pred = fit_predict(x, y, train, test, FIXED, (n,))[n]
+    pred = fit_predict(x, y, train, test)
     return dict(ids=np.flatnonzero(test), fixed=pred, donors=donors)
 
 
@@ -121,7 +84,7 @@ def jobs():
     for s in (2, 27, *[a for a in S if a not in (2, 27)]):
         yield f"outer_{s:02}", "outer", s
         yield f"own_{s:02}", "own", s
-    # Canonical order within each set. Reuse the identical 26-donor fixed fit.
+    # Canonical order within each set. The 26-donor endpoint is checked separately.
     for k in range(1, 26):
         for label, order in orders().items():
             yield f"{label}_{k:02}", "curve", sorted(order[:k])

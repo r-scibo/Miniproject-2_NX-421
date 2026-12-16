@@ -19,11 +19,11 @@ def verify_plots():
         same("A",col,feats.feature,feats[col])
     m = data[data.rep.isin(MATCH)]
     s2 = m[m.subject==2]
-    cm = pd.crosstab(s2.movement,s2.nested,normalize="index").reindex(
+    cm = pd.crosstab(s2.movement,s2.fixed,normalize="index").reindex(
         columns=np.arange(1,13),fill_value=0)
     for i in range(1,13):
         same("B",f"true_{i}",range(1,13),100*cm.loc[i])
-    for model in ("personal","nested"):
+    for model in ("personal","fixed"):
         correct = (m[model]==m.movement).groupby(m.subject).mean()
         same("C",model,S,100*correct)
     c = pd.read_csv(OUT/"curve_predictions.csv.gz")
@@ -58,7 +58,7 @@ def verify_aggregates():
 def verify_associations():
     from scipy.stats import spearmanr
     truth = pd.read_csv(OUT/"transfer_predictions.csv.gz")
-    correct = (truth.movement == truth.nested).groupby(truth.subject).mean()
+    correct = (truth.movement == truth.fixed).groupby(truth.subject).mean()
     pairs = pd.read_csv(OUT/"pairs.csv")
     values = pd.read_csv(OUT/"association.csv")
     for row in values.itertuples():
