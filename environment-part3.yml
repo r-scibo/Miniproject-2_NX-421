@@ -1,0 +1,17 @@
+# Part 3 (part3/). Pinned to the versions the reported Part 3 results were produced with;
+# newer versions run but select slightly different settings.
+name: nx421-mp2-part3
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - numpy=1.26.4
+  - scipy=1.13.1
+  - pandas=2.2.2
+  - matplotlib-base=3.9
+  - scikit-learn=1.6.1
+  - joblib=1.4.2
+  - threadpoolctl=3.5.0
+  - ipython=8.24.0
+  - ipykernel=6.29.4
+  - nbformat=5.10.4

@@ -9,6 +9,7 @@ from IPython.utils.capture import capture_output
 
 
 def run():
+    os.environ.setdefault("MPLBACKEND", "Agg")  # headless: no plot windows (needed on macOS)
     here = Path(__file__).resolve().parent
     os.chdir(here)
     sys.path.insert(0, str(here))
