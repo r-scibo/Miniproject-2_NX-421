@@ -1,8 +1,8 @@
-"""Build the Moodle hand-in GroupP.zip (report.pdf + code/) from this repository.
+"""Build the Moodle hand-in GroupP.zip (report.pdf, presentation.mp4, code/) from this repository.
 
     python make_submission.py --report <final report.pdf> [--video <presentation.mp4>]
 
-Layout (Moodle instructions): GroupP.zip containing report.pdf and code/ with one numbered
+Layout (Moodle instructions): GroupP.zip containing report.pdf, presentation.mp4 and code/ with one numbered
 folder per part, each centred on one notebook saved with its outputs. No data, no loose images.
 """
 import argparse
@@ -85,7 +85,7 @@ def copy_notebook(src, dst, folder):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", type=Path, help="final report PDF (copied as report.pdf)")
-    ap.add_argument("--video", type=Path, help="presentation video, kept next to the zip as GroupP_presentation.<ext> (uploaded separately)")
+    ap.add_argument("--video", type=Path, help="presentation video (copied as presentation.<ext>)")
     args = ap.parse_args()
 
     if PKG.exists():
@@ -103,7 +103,7 @@ def main():
     if args.report:
         shutil.copy2(args.report, PKG / "report.pdf")
     if args.video:
-        shutil.copy2(args.video, OUT / ("GroupP_presentation" + args.video.suffix))
+        shutil.copy2(args.video, PKG / ("presentation" + args.video.suffix))
 
     zip_path = shutil.make_archive(str(OUT / "GroupP"), "zip", PKG)  # files at the top level of the zip
     missing = [] if (PKG / "report.pdf").exists() else ["report.pdf"]

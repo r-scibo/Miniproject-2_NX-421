@@ -75,7 +75,7 @@ Build the Moodle folder with
 python make_submission.py --report report/P_report.pdf --video <presentation.mp4>
 ```
 
-It writes `submission/GroupP.zip` (not tracked), as the Moodle instructions ask: `report.pdf` and `code/` at the top level, with one numbered folder per part (`01_part1_classification/`, `02_part2_generalisation/`, `03_part3_regression/`), each with its notebook saved with outputs, its modules and a `requirements.txt`. No data and no loose images are included. The video is copied next to it as `submission/GroupP_presentation.mp4` for its separate upload. Run the three notebooks before packaging, since the script refuses notebooks without outputs.
+It writes `submission/GroupP.zip` (not tracked), as the Moodle instructions ask: `report.pdf`, `presentation.mp4` and `code/` at the top level, with one numbered folder per part (`01_part1_classification/`, `02_part2_generalisation/`, `03_part3_regression/`), each with its notebook saved with outputs, its modules and a `requirements.txt`. No data and no loose images are included. Run the three notebooks before packaging, since the script refuses notebooks without outputs.
 
 ## Report
 
