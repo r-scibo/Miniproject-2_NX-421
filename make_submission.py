@@ -1,8 +1,8 @@
-"""Build the Moodle hand-in folder P_miniproject_2/ (and its zip) from this repository.
+"""Build the Moodle hand-in GroupP.zip (report.pdf + code/) from this repository.
 
-    python make_submission.py [--report P_report.pdf] [--video P_presentation.mp4]
+    python make_submission.py --report <final report.pdf> [--video <presentation.mp4>]
 
-Layout (course guidelines): P_report.pdf, P_presentation.mp4 and P_code/ with one numbered
+Layout (Moodle instructions): GroupP.zip containing report.pdf and code/ with one numbered
 folder per part, each centred on one notebook saved with its outputs. No data, no loose images.
 """
 import argparse
@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "submission"
-PKG = OUT / "P_miniproject_2"
-CODE = PKG / "P_code"
+PKG = OUT / "GroupP"
+CODE = PKG / "code"
 
 PY312 = """# Python 3.12
 numpy==2.3.5
@@ -51,8 +51,8 @@ Parts 2 and 3 keep their computations in a Python module next to the notebook (`
 
 1. Place the datasets (not included) next to the part folders:
    ```text
-   P_code/Data/DB1/s1/S1_A1_E1.mat ... P_code/Data/DB1/s27/S27_A1_E1.mat
-   P_code/Data/DB8/S1_E1_A1.mat
+   code/Data/DB1/s1/S1_A1_E1.mat ... code/Data/DB1/s27/S27_A1_E1.mat
+   code/Data/DB8/S1_E1_A1.mat
    ```
 2. Part 1: Python 3.12, `pip install -r 01_part1_classification/requirements.txt`.
 3. Parts 2 and 3: Python 3.10 with the pinned versions that produced the reported results, `pip install -r 02_part2_generalisation/requirements.txt` (the Part 3 file is identical).
@@ -72,7 +72,7 @@ def copy_notebook(src, dst, folder):
     n_out = sum(len(c.get("outputs", [])) for c in nb["cells"] if c["cell_type"] == "code")
     assert n_out > 0, f"{src} has no outputs: run it before packaging"
     if folder.startswith("01_"):
-        # Part 1 reads the data relative to its working directory: point it at P_code/Data.
+        # Part 1 reads the data relative to its working directory: point it at code/Data.
         cell = nb["cells"][1]
         src_text = "".join(cell["source"])
         assert src_text.count('DATA = "Data/DB1"') == 1
@@ -84,8 +84,8 @@ def copy_notebook(src, dst, folder):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--report", type=Path, help="final report PDF (copied as P_report.pdf)")
-    ap.add_argument("--video", type=Path, help="presentation video (copied as P_presentation.<ext>)")
+    ap.add_argument("--report", type=Path, help="final report PDF (copied as report.pdf)")
+    ap.add_argument("--video", type=Path, help="presentation video, kept next to the zip as GroupP_presentation.<ext> (uploaded separately)")
     args = ap.parse_args()
 
     if PKG.exists():
@@ -101,15 +101,15 @@ def main():
         if folder.startswith("01_"):
             (d / "requirements.txt").write_text(PY312)
     if args.report:
-        shutil.copy2(args.report, PKG / "P_report.pdf")
+        shutil.copy2(args.report, PKG / "report.pdf")
     if args.video:
-        shutil.copy2(args.video, PKG / ("P_presentation" + args.video.suffix))
+        shutil.copy2(args.video, OUT / ("GroupP_presentation" + args.video.suffix))
 
-    zip_path = shutil.make_archive(str(OUT / "P_miniproject_2"), "zip", OUT, "P_miniproject_2")
-    missing = [n for n in ("P_report.pdf", "P_presentation") if not any(PKG.glob(n + "*"))]
+    zip_path = shutil.make_archive(str(OUT / "GroupP"), "zip", PKG)  # files at the top level of the zip
+    missing = [] if (PKG / "report.pdf").exists() else ["report.pdf"]
     print(f"Built {PKG.relative_to(ROOT)} and {Path(zip_path).relative_to(ROOT)}")
     if missing:
-        print("Still missing:", ", ".join(missing), "(pass --report / --video)")
+        print("Still missing:", ", ".join(missing), "(pass --report)")
 
 
 if __name__ == "__main__":
