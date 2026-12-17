@@ -7,7 +7,7 @@ Analysis of forearm sEMG for finger movement classification (NinaPro DB1) and fi
 | `Part_1.ipynb` | NinaPro DB1, subject 2: quality control, preprocessing, 200 ms window features, `HistGradientBoostingClassifier` with `GridSearchCV`, evaluation, feature selection (mutual information) and PCA |
 | `part2/Part2.ipynb` | DB1, 27 subjects: feature comparison across subjects, personal vs pooled training on subject 2, leave-one-subject-out CV with donor-only selection, effect of the number of training subjects (subject 27) |
 | `part3/Part3.ipynb` | DB8, subject 1: decode thumb and finger sensor trajectories (3, 6, 8, 11, 14) in calibrated glove units from forearm EMG |
-| `report/P_report.tex` | Group report, with Part 3 in `report/part3.tex` and report figures in `figures/` |
+| `report/main.tex` | Final group report (Overleaf export) |
 
 ## Setup
 
@@ -80,7 +80,7 @@ It writes `Part3_2P_Recording.pdf` and `Part3_2P_Tracking.pdf` to the ignored `p
 
 ## Course hand-in
 
-The official report is written on Overleaf. Build the Moodle folder with
+Build the Moodle folder with
 
 ```bash
 python make_submission.py --report <final P_report.pdf> --video <presentation.mp4>
@@ -88,12 +88,12 @@ python make_submission.py --report <final P_report.pdf> --video <presentation.mp
 
 It writes `submission/P_miniproject_2/` and `submission/P_miniproject_2.zip` (not tracked): `P_report.pdf`, `P_presentation.mp4` and `P_code/` with one numbered folder per part (`01_part1_classification/`, `02_part2_generalisation/`, `03_part3_regression/`), each with its notebook saved with outputs, its modules and a `requirements.txt`. No data and no loose images are included, as the brief asks. Run the three notebooks before packaging, since the script refuses notebooks without outputs.
 
-## Report source in this repository
+## Report
 
-`report/` holds an earlier LaTeX version of the report; the submitted report is the Overleaf one. With XeLaTeX and Arial installed:
+`report/main.tex` is the final report, exported from Overleaf (figures in `report/figures/`). With XeLaTeX and Arial installed:
 
 ```bash
 cd report
-xelatex -halt-on-error P_report.tex
-xelatex -halt-on-error P_report.tex
+xelatex -jobname=P_report main.tex
+xelatex -jobname=P_report main.tex
 ```

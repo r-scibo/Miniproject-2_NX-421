@@ -72,3 +72,4 @@ report/*.xdv
 
 # Built hand-in folder (make_submission.py)
 /submission/
+!/report/figures/*.pdf

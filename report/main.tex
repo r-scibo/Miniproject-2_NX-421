@@ -1,0 +1,526 @@
+% !TeX program = xelatex
+\documentclass[11pt,a4paper]{article}
+
+% Page layout
+\usepackage[margin=15mm]{geometry}
+
+% Compile with XeLaTeX for Arial. The template also supports pdfLaTeX.
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[T1]{fontenc}
+    \usepackage[utf8]{inputenc}
+    \usepackage[scaled]{helvet}
+    \renewcommand{\familydefault}{\sfdefault}
+\else
+    \usepackage{fontspec}
+    \IfFontExistsTF{Arial}{\setmainfont{Arial}}{%
+        \IfFileExists{arial.ttf}
+        {\setmainfont{arial.ttf}[BoldFont=arialbd.ttf,ItalicFont=ariali.ttf,BoldItalicFont=arialbi.ttf]}
+        {\IfFontExistsTF{Liberation Sans}
+            {\setmainfont{Liberation Sans}}
+            {\setmainfont{texgyreheros-regular.otf}[BoldFont=texgyreheros-bold.otf,
+                ItalicFont=texgyreheros-italic.otf,BoldItalicFont=texgyreheros-bolditalic.otf]}}}
+\fi
+
+% The default is the supplied 11 pt Git template.
+% Use \literalpxtrue to interpret 11 px as 8.25 bp (96 CSS px per inch).
+\newif\ifliteralpx
+\literalpxfalse
+\ifliteralpx
+    \makeatletter
+    \renewcommand{\normalsize}
+        {\@setfontsize\normalsize{8.25bp}{9.9bp}}
+    \makeatother
+    \AtBeginDocument{\normalsize}
+\fi
+
+% Packages
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor,tabularx}
+\usepackage{enumitem,titlesec}
+\usepackage{caption,setspace}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+% Notebook exports. In Overleaf place the nine files in figures/.
+% Part_1.ipynb produces the five P1_* images used here.
+% Part2.ipynb produces Part2_Generalization.pdf.
+% Part3.ipynb produces 01_recording.pdf, 03_correlation.pdf and 04_tracking.pdf.
+\graphicspath{{figures/}{./}{../figures/}{part2/figures/}{part3/figures/}{../part2/figures/}{../part3/figures/}{Part2_Solution/figures/}{Part3_Solution/figures/}}
+
+% Formatting
+\singlespacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    skip=4pt
+}
+
+\titleformat{\section}
+    {\large\bfseries}
+    {\thesection}{0.5em}{}
+
+\titleformat{\subsection}
+    {\normalsize\bfseries}
+    {\thesubsection}{0.5em}{}
+
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{3pt}
+\titlespacing*{\paragraph}{0pt}{6pt}{0.8em}
+
+\setlist[enumerate]{
+    itemsep=1pt,
+    topsep=3pt,
+    parsep=0pt
+}
+
+\hypersetup{
+    pdfauthor={Jean El Jamous, Erdogan Ergit, Remi Khani, Riccardo Scibetta},
+    pdftitle={NX-421 Miniproject 2: EMG-based movement decoding (Group P)}
+}
+
+% Set \partthreeonlytrue here for the two-page preview, without shared references.
+\newif\ifpartthreeonly
+\partthreeonlyfalse
+\begin{document}
+\ifpartthreeonly
+    \setcounter{section}{2}
+\else
+
+\begin{center}
+    {\large\bfseries NX-421 Miniproject 2: EMG-based movement decoding (Variant 3)}\par
+    \textbf{Group P}\enspace|\enspace Jean El Jamous, Erdogan Ergit, Remi Khani, Riccardo Scibetta
+\end{center}
+
+% ============================================================
+% PART 1
+% ============================================================
+
+
+\section{Part 1: Single-subject classification (DB1, subject 2)}
+\label{sec:part1}
+
+\subsection*{1) Visualisation and preprocessing}
+Subject 2 (S2) completed all 120 trials of NinaPro DB1 exercise~1~[1] in 1\,007\,s.
+The refined labels \texttt{restimulus} and \texttt{rerepetition} identified ten trials per
+movement (2.0--5.2\,s). We classified the 12 active movements and excluded rest.
+
+The data looked reasonable. Each channel reached its maximum once, suggesting little clipping. The longest
+within-trial plateau (2.8\,s at 0.0024 recorded units) suggests quantisation near the
+signal floor. For each movement and channel, we flagged trial means more than
+3.5 scaled median absolute deviations from the median. Despite 30 flags in 18 trials,
+each trial's log-amplitude pattern across channels resembled its movement's
+median pattern (minimum $r=0.91$, Appendix Fig.~\ref{fig:appP1}). We kept all trials.
+
+The ten electrodes deliver filtered surface electromyography (EMG) as root mean
+square (RMS) envelopes at 100\,Hz~[1]. The 50\,Hz Nyquist limit rules out a 5--500\,Hz raw EMG filter.
+Across channels, 96--99\,\% of power lay below 5\,Hz.
+A first-order, zero-phase Butterworth low-pass at 1\,Hz gave 81.7\,\% validation accuracy,
+versus 78.3\,\% for a 250\,ms moving average and 77.3\,\% without smoothing
+(Appendix Fig.~\ref{fig:appFilter}).
+
+\subsection*{2) Training, validation and test sets}
+Overlapping windows share samples, so we split by repetition.
+We reserved repetitions 2, 5 and 7~[1] (36 trials) for testing to estimate
+performance on unseen trials. In seven-fold cross-validation (CV) on the other 84 trials,
+six repetitions per movement supplied training data to fit the trees.
+The seventh supplied validation data to choose smoothing, tree settings and
+feature count. Each repetition served once for validation before refitting on all 84 trials.
+
+Forward--backward filtering used future samples, so our results describe offline, single-session
+recognition; a causal 1\,Hz filter would delay the envelope by $1/(2\pi f_c)\approx160$\,ms. At least
+2.71\,s of rest separated adjacent development and test trials, limiting filter carry-over.
+
+\subsection*{3) Features}
+We used 200\,ms windows every 50\,ms within each trial (75\,\% overlap).
+This gave 5\,562 development and 2\,386 test windows, each with six features per
+channel. Mean absolute value (MAV) and RMS measure activation, with
+RMS giving more weight to peaks. MaxAV captures the largest absolute value.
+Standard deviation (STD) measures variability. Waveform length (WL)
+sums absolute successive changes and captures transitions. Dividing each channel's
+MAV by the sum across channels (nMAV) removes a common gain while preserving
+the spatial pattern. As the recording is already an RMS envelope, MAV, RMS and MaxAV
+all track its level (same-channel $r=1.00$), while STD and WL track its fluctuations
+and slope ($r=0.50$ and 0.51 with MAV).
+
+Across repetitions, each trial's MAV pattern correlated with the mean of the
+other nine at $r=0.97$ on average (Fig.~\ref{fig:p1}A). The coefficient of variation
+fell from 33\,\% for MAV to 23\,\% for nMAV (median over channels, averaged over
+movements). Effort can change amplitude while preserving relative recruitment.
+Across channels, median MAV varied from 0.008 on channel~6 to 0.728 on
+channel~1. Muscle depth and electrode position may explain this contrast. On eight
+channels, variance between movements was 2.5--6.4 times that between repetitions.
+
+\begin{figure}[!htb]
+\centering
+% Panel letter drawn over the top-left corner of each image.
+\newcommand{\panelimg}[2]{\sbox0{#2}\usebox0\llap{\makebox[\wd0][l]{%
+    \raisebox{\dimexpr\ht0-8pt\relax}{\small\textbf{#1}}}}}
+\panelimg{A}{\includegraphics[width=0.84\textwidth]{P1_features_heatmap.png}}\\[2pt]
+\begin{minipage}[t]{0.38\textwidth}
+\vspace{0pt}\panelimg{B}{\includegraphics[width=\linewidth]{P1_confusion.png}}
+\end{minipage}\hfill%
+\begin{minipage}[t]{0.62\textwidth}
+\vspace{0pt}\panelimg{C}{\includegraphics[width=\linewidth]{P1_feature_selection.png}}
+\end{minipage}
+\caption{\textbf{A} Trial means, standardised across channels and trials per feature for display.
+\textbf{B} Tuned test confusion matrix (row percentages). \textbf{C} Mutual information on development
+data and mean CV accuracy $\pm$ SD by input count. The dashed line marks the full model.}
+\label{fig:p1}
+\end{figure}
+
+\subsection*{4--5) Classification, hyperparameters and performance}
+We fitted a histogram gradient boosting classifier to all 60 inputs.
+Tree splits depend on feature ordering, so we kept the original scales.
+With 300 rounds, we tested 96 combinations of learning rate (0.03--0.6),
+maximum leaves (3--31), minimum windows per leaf (20--100) and $L_2$ penalty (0 or 1).
+The best setting used rate 0.3, at most seven leaves, at least 50 windows per leaf and
+no penalty. Its 84.8\,\% CV accuracy may be optimistic because the same folds
+selected the winner and measured its performance.
+
+Window accuracy gives the fraction of correct decisions at 50\,ms intervals.
+Each movement contributed 152--247 test windows, so we also averaged class recalls
+(balanced accuracy) and scored each trial by its most frequent prediction.
+The tuned model classified 80.0\,\% of windows correctly (1\,909/2\,386),
+with 79.3\,\% balanced accuracy, macro-F1 of 0.79 and 34/36 correct trials.
+
+Trial voting worked well (94.4\,\% versus 8.3\,\% chance) but needs the whole 2--5\,s trial.
+Online, 80.0\,\% window accuracy means four wrong decisions per second, so outputs
+would need smoothing at a cost in delay. Performance is satisfactory offline
+but not yet for direct prosthesis control. Perfect training accuracy suggests overfitting. Shared extensor activation could
+explain why 24\,\% of index extension windows were called middle extension.
+Thumb extension recall was 53\,\%, with 29\,\% called adduction (Fig.~\ref{fig:p1}B).
+
+\subsection*{6) Feature selection and dimensionality reduction}
+With tree settings fixed, we fitted each transformation within training folds.
+We chose the smallest size within one standard error of each method's best mean
+CV accuracy (Fig.~\ref{fig:p1}C).
+
+\begin{table}[H]
+\centering
+\caption{S2 accuracy. The four models share 36 test trials, so comparisons are descriptive.}
+\label{tab:p1}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Model & Inputs & CV accuracy & Test accuracy & Correct trials \\
+\midrule
+Default & 60 & 81.7\,\% & 78.1\,\% & 34/36 \\
+Tuned & 60 & 84.8\,\% & 80.0\,\% & 34/36 \\
+Tuned with MI & 30 & 83.3\,\% & 79.0\,\% & 34/36 \\
+Tuned with PCA & 15 & 78.2\,\% & 83.2\,\% & 35/36 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Mutual information (MI) ranked nMAV on channel~3 first and retained every nMAV
+and MaxAV input. Halving the inputs cost one test percentage point. The near-perfect
+correlations among MAV, RMS and MaxAV help explain this small loss.
+
+Principal component analysis (PCA) on standardised inputs retained over 95\,\% of
+variance, which need not separate gestures. PCA gained one test trial but lost 6.6 CV
+points and did worse on repetition 7. We kept all 60 inputs for Part~2.
+
+\FloatBarrier
+
+% ============================================================
+% PART 2
+% ============================================================
+
+\section{Part 2: Generalisation across subjects (DB1, 27 subjects)}
+\label{sec:part2}
+
+\subsection*{1) Preprocessing and signal quality}
+We applied S2's 1\,Hz filter to each exercise~1 recording. We kept three weak channels
+(99th percentile below 0.01), as low activation need not mean failure, and obtained
+226\,837 windows from all 3\,240 active trials. Filtering each trial separately changed
+personal accuracy by 0.14 points on average.
+
+\subsection*{2) Do movement patterns transfer?}
+We averaged all 60 features within trials. Subject medians for MAV varied 16--372-fold
+by channel (partly due to small minima), as skin impedance, fat and effort can scale amplitude.
+Normalising MAV reduced the median coefficient
+of variation across user means from 0.96 to 0.76 and within users from 0.31 to 0.23.
+We averaged odd and even trials separately and centred each channel across gestures.
+For matched gestures, mean Pearson $r$ across channels was 0.97 within users and
+0.25 between users for MAV (Fig.~\ref{fig:p2}A). Even nMAV gave only 0.22 between
+users, so users differ in spatial pattern, not just gain: electrode position and forearm
+anatomy change which channel records which muscle.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{Part2_Generalization.pdf}
+\caption{\textbf{A} Odd versus even trials. \textbf{B--D} Repetitions 2, 5 and 7.
+\textbf{B} S2 transfer by true class. \textbf{C} Personal and pooled models.
+\textbf{D} Ascending IDs and three random orders (mean and range). Chance is 8.3\,\%.}
+\label{fig:p2}
+\end{figure}
+
+\subsection*{3) Personal versus pooled training on subject 2}
+For Questions~3--5 we reused Part~1's 60 features and tuned settings, without early
+stopping (300 rounds). Both models below predicted the same 2\,386 S2 test windows.
+\par
+{\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Training set & Window accuracy & Balanced accuracy & Macro-F1 & Correct trials \\
+\midrule
+S2, other 7 repeats & 81.4\,\% & 80.8\,\% & 0.806 & 34/36 \\
+Other 26 users & 9.6\,\% & 9.8\,\% & 0.060 & 3/36 \\
+\bottomrule
+\end{tabular*}\par}
+The pooled model scored 71.8 points below the personal one, just 1.3 above chance, and
+misread 152 of 193 index extension windows as ring flexion (panel B). S2's patterns correlated only 0.047 with the other users' (MAV; all-pair mean 0.25), the lowest
+of all 27, so the donors' channel-to-gesture mapping does not fit S2, which also had the lowest leave-one-out accuracy.
+Part~1's 80.0\,\% came from scikit-learn 1.9, a 1.4-point software difference.
+
+\subsection*{4) Leave-one-subject-out validation}
+Holding out each user once and scoring all ten repetitions, accuracy averaged
+23.3\,$\pm$\,8.5\,\% (mean $\pm$ SD; 9.0--43.9\,\%; 23.9\,\% without S2, which guided Part~1).
+Personal training won for all 27 users on matched trials (88.3 vs 23.2\,\%, panel C). Post hoc,
+fold accuracy rose with mean pattern similarity to the other 26 users ($r=0.61$ for MAV, 0.71
+for STD and WL): transfer favours users who resemble the donors.
+
+\subsection*{5) How many training subjects?}
+Training on S1 through S$k$ ($k=1,\ldots,26$, no CV) raised S27 accuracy from 10.8 to
+15.0\,\%, yet accuracy fell at 10 of 25 steps. Averaged over three random orders, it rose
+from 11.0\,\% (one donor) to 18.5\,\% (25), about 0.3 points per donor, while four
+donors gave 4.7--20.2\,\% depending on who they were (panel D). More donors help slowly and
+noisily. S27's own seven repetitions (about 12\,min) gave 85.6\,\%, so a short personal
+calibration is worth far more than a larger pool. We would combine personal trials with data from
+diverse prosthesis users across loads, visits and electrode placements, normalised per user.
+
+\FloatBarrier
+\fi
+% ============================================================
+% PART 3
+% ============================================================
+% Use the template spacing for the two regression pages.
+\begingroup
+\setlength{\parskip}{2pt}
+\setlength{\intextsep}{5pt}
+\setlength{\textfloatsep}{5pt}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{2pt}
+\setlength{\belowdisplayshortskip}{3pt}
+\captionsetup{skip=3pt,labelsep=colon,justification=raggedright,singlelinecheck=false}
+
+\section{Part 3: Regression of five finger joints from forearm EMG}
+\label{sec:part3-joint-regression}
+
+\subsection*{1) Recording, signal quality and split}
+In NinaPro DB8 (S1\_E1\_A1.mat), 16 right forearm electrodes and a left glove
+recorded nine mirrored gestures~[2,3]. We predicted thumb interphalangeal (IP)
+position at sensor~3 and proximal interphalangeal (PIP) positions at sensors 6, 8, 11
+and 14 from index to little finger. We report calibrated glove units because the file
+gives no conversion to degrees.
+
+Troughs at 50\,Hz and its harmonics on the 2\,000\,Hz grid~[2] suggest prior mains
+filtering. Median training power below 10\,Hz was 0.051\,\% of total power.
+We kept all trials without adding a notch or high-pass filter. In the file the glove
+values change about every 37\,ms (median), finer than our 80\,ms
+prediction step, so the targets needed no filtering.
+
+The final fifth of the file holds only two gestures, so a chronological cut would test only two.
+We split each gesture into training (repetitions 1--6), validation (7--8) and test (9--10),
+so testing runs forward in time within each gesture, though it interleaves with other gestures'
+fitting trials. Each rest gap was cut at its midpoint and windows and smoothing restarted in each segment, so splits shared
+no input samples, but no extra buffer separated them.
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[t]{0.40\linewidth}
+\centering
+{\small\textbf{A}\enspace Cylindrical grip, repetition 1}\par
+\includegraphics[width=\linewidth,trim=0 0 300.5bp 19bp,clip]{01_recording.pdf}
+\end{minipage}%
+\hspace{0.03\linewidth}%
+\begin{minipage}[t]{0.44\linewidth}
+\centering
+{\small\textbf{B}\enspace Training feature correlations}\par
+\includegraphics[width=0.818\linewidth,trim=0 0 400bp 23bp,clip]{03_correlation.pdf}%
+\includegraphics[width=0.178\linewidth,trim=657bp 0 0 0,clip]{03_correlation.pdf}
+\end{minipage}
+\caption{\textbf{A} Two EMG channels and five glove sensors. Shading marks activity.
+\textbf{B} Pearson correlations of all 96 training features. Each block contains channels 1--16.
+Red is positive and blue negative.}
+\label{fig:part3-recording-correlation}
+\end{figure}
+\subsection*{2) Sliding windows and timing}
+Each trailing window predicts position at its last sample. We tracked mean validation
+$R^2$ across joints. With four features per channel, 80 rounds and a 40\,ms step,
+widths of 128, 200, 300 and 400\,ms scored 0.703, 0.724, 0.733 and 0.744.
+At 400\,ms, an 80\,ms step retained 80\,\% overlap and nearly halved the training
+windows (16\,674 to 8\,350), scoring 0.747.
+
+The longest window scored best offline, but a trailing average would lag by about half its
+width (200\,ms for a linear decoder), and output smoothing adds about 1.5 steps (120\,ms).
+Trial-centred correlations peaked when predictions lagged the glove by 80--240\,ms,
+less than this sum partly because EMG precedes movement. The upper end exceeds the optimal controller
+delay of 100--125\,ms~[4]. A 200\,ms window would roughly halve the window delay for 0.020 less
+validation $R^2$ and might suit online use (untested); we kept 400\,ms because this task is scored offline.
+
+\subsection*{3) Features, normalisation and correlations}
+We standardised each input with its fitting-set mean and standard deviation (SD).
+MAV, RMS and WL increase with amplitude. Median same-channel correlations of MAV
+with RMS and WL were 0.996 and 0.989. Slope sign changes (SSC) count reversals
+in successive differences. They are invariant to uniform gain and correlated negatively
+with MAV (median $r=-0.715$). Across channels, MAV correlations of 0.20--0.97
+may reflect shared rest, coactivation or crosstalk (Fig.~\ref{fig:part3-recording-correlation}B).
+
+We added MAVs from windows ending 200 and 400\,ms earlier to distinguish rising
+from falling activation. At 2\,587 matched validation times, $R^2$ rose from 0.719
+with MAV alone to 0.749 with four features and 0.763 with history. History improved
+all five joints. MAV alone scored best for the middle finger.
+
+\subsection*{4) Gradient boosting and tracking}
+We fitted one histogram gradient booster per joint under squared loss~[5].
+Of four settings, the best used rate 0.10, at most 15 leaves and at least 20 windows
+per leaf. Unsmoothed validation $R^2$ was still rising at the search limit
+(0.776, 0.779 and 0.782 at 240, 320 and 480 rounds). We stopped there because the curve was
+flattening: the last 160 rounds added only 0.003 validation $R^2$.
+
+Exponential smoothing with 40\,\% weight on each new output was best of four weights
+($R^2=0.798$; repeated tuning may inflate it). We refit scaler and models on
+repetitions 1--8 and scored 9--10 unshifted.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.57\linewidth]{04_tracking.pdf}
+\caption{Test repetition 9. The decoder tracked paired closure (M5) and the grip plateau (M7).
+During index flexion (M3), it predicted a late index response and exaggerated ring flexion.}
+\label{fig:part3-tracking}
+\end{figure}
+
+\subsection*{5) Is performance satisfactory for proportional control?}
+$R^2$ scales squared error by each joint's variance, so joints with different ranges can be
+compared and averaged. Root mean square error (RMSE) emphasises large misses; MAE and bias
+give mean absolute and signed errors. Active $R^2$ uses the 1\,323 of 2\,804 test endpoints
+with a nonzero refined label.
+
+\begin{table}[H]
+    \centering
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.02}
+    \caption{Smoothed validation and test scores ($\alpha=0.40$). Test SD and errors are in glove units.}
+    \label{tab:part3-performance}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+        \toprule
+        Joint & Val. $R^2$ & Test $R^2$ & SD & RMSE & MAE & Bias & Active $R^2$ \\
+        \midrule
+        3\enspace Thumb IP    & 0.751 & 0.731 & 16.53 & 8.57  & 5.59  & $+0.02$ & 0.748 \\
+        6\enspace Index PIP   & 0.819 & 0.747 & 26.60 & 13.37 & 8.56  & $-2.14$ & 0.736 \\
+        8\enspace Middle PIP  & 0.750 & 0.775 & 40.12 & 19.05 & 10.89 & $-2.54$ & 0.739 \\
+        11\enspace Ring PIP   & 0.814 & 0.851 & 38.30 & 14.78 & 9.55  & $-1.61$ & 0.856 \\
+        14\enspace Little PIP & 0.855 & 0.913 & 40.43 & 11.90 & 8.09  & $-2.43$ & 0.922 \\
+        \bottomrule
+    \end{tabular*}
+\end{table}
+
+Mean test $R^2$ was 0.804 overall and 0.800 during activity.
+MAE was 6--8\,\% of each joint's range and about doubled in the fastest 10\,\% of changes.
+Offline, this is satisfactory for grips and paired closure: a half-closed posture should
+be told apart from open and closed. Independent finger control is not: in M3 it predicted
+52.5 units of ring excursion against 8.5 measured.
+
+\subsection*{6) Why does accuracy vary between fingers?}
+Ring and little fingers tracked best and moved together ($r=0.944$).
+M5 pairs them; shared flexor drive and mechanical coupling can cause co-movement
+(enslaving)~[6,7], so both may share one EMG pattern.
+
+Middle-finger RMSE was largest. Ring excursion during middle flexion rose from
+12.7 units on repetition 1 to 77.3 on repetition 8, suggesting variable co-flexion.
+Thumb RMSE was smallest but reached 52\,\% of SD, giving the lowest $R^2$.
+Forearm electrodes may poorly resolve the deep thumb flexor and miss direct activity
+from thenar muscles in the hand~[7,8].
+\FloatBarrier
+\endgroup
+\clearpage
+
+\ifpartthreeonly\else
+\section*{Contributions and use of AI}
+\textbf{Contributions.} Riccardo Scibetta: Part~1, Erdogan Ergit and
+Remi Khani: Part~2, and Jean El Jamous: Part~3.
+
+\textbf{Use of AI.} We used Claude Opus~5.5 and ChatGPT Sol~6.1 as assistants during
+the project. They assisted with code structuring and debugging, reviewing our own notebooks
+for bugs and keeping downstream results consistent. We also used them for writing and
+formatting: shortening the text, language-editing, and \LaTeX{} formatting. All analysis
+choices and interpretations are ours. We verified AI-assisted code by inspection and
+checking its outputs; we reviewed the text and checked it against the course material.
+
+\begin{minipage}{\linewidth}
+\section*{References}
+\raggedright
+
+\noindent [1] M.~Atzori et al. (2014).
+Electromyography data for non-invasive naturally-controlled robotic hand prostheses.
+Scientific Data 1, 140053.
+\href{https://doi.org/10.1038/sdata.2014.53}{doi:10.1038/sdata.2014.53}.\par
+
+\noindent [2] NinaPro. \href{https://ninapro.hevs.ch/instructions/DB8.html}
+{Database 8 guidelines.} Acquisition setup, protocol and dataset variables.\par
+
+\noindent [3] A.~Krasoulis, S.~Vijayakumar and K.~Nazarpour (2019).
+Effect of User Practice on Prosthetic Finger Control With an Intuitive
+Myoelectric Decoder. Frontiers in Neuroscience 13, 891.
+\href{https://doi.org/10.3389/fnins.2019.00891}{doi:10.3389/fnins.2019.00891}.\par
+
+\noindent [4] T.~R. Farrell and R.~F. Weir (2007).
+\href{https://pubmed.ncbi.nlm.nih.gov/17436883/}{The optimal controller delay for myoelectric prostheses.}
+IEEE Transactions on Neural Systems and Rehabilitation Engineering 15, 111--118.\par
+
+\noindent [5] scikit-learn 1.6.1.
+\href{https://scikit-learn.org/1.6/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html}
+{HistGradientBoostingRegressor documentation.}
+
+\noindent [6] C.~E. Lang and M.~H. Schieber (2004).
+\href{https://doi.org/10.1152/jn.00480.2004}{Human finger independence: limitations due
+to passive mechanical coupling versus active neuromuscular control.}
+Journal of Neurophysiology 92, 2802--2810.\par
+
+\noindent [7] S.~L. Kilbreath and S.~C. Gandevia (1994).
+\href{https://pubmed.ncbi.nlm.nih.gov/7837104/}{Limited independent flexion of the thumb and fingers in human subjects.}
+Journal of Physiology 479, 487--497.\par
+
+\noindent [8] StatPearls. \href{https://www.ncbi.nlm.nih.gov/books/NBK580533/}
+{Anatomy, Shoulder and Upper Limb, Hand Thenar Eminence.} NCBI Bookshelf.\par
+
+\end{minipage}
+
+\section*{Appendix: additional figures}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{P1_quality_heatmap.png}
+\caption{Part 1 quality control. Logarithm (base 10) of mean EMG per
+channel (rows) and repetition (columns) for each movement of subject 2.
+The spatial patterns remain similar across repetitions despite isolated
+channel deviations.}
+\label{fig:appP1}
+\end{figure}
+\vspace{-8pt}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.70\textwidth]{P1_preproc.png}
+\caption{Index flexion, repetition 1. Green marks refined activity. Each panel compares the recorded
+RMS envelope, the 250\,ms moving average and the 1\,Hz low-pass output. Time is in seconds.}
+\label{fig:appFilter}
+\end{figure}
+
+\fi
+\end{document}
