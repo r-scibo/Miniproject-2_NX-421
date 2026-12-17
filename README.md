@@ -47,7 +47,7 @@ mamba activate nx421-mp2-py310
 P2_JOBS=8 python -B -X utf8 part2/run.py      # P2_JOBS = parallel workers (default 2)
 ```
 
-`run.py` executes the cells of `part2/Part2.ipynb` and saves the outputs in the notebook; you can also run the notebook directly with `part2/` as working directory. The code validates the recordings, computes the Part 1 features for all 27 subjects, runs the experiments (`experiments.py`), and checks every result again (`checks.py`, `verify_outputs.py`); any failed assertion invalidates the run. The test subject never takes part in any choice: the number of boosting rounds is selected on the other 26 subjects only. Run time is about 3 minutes with 18 workers, a few hours with 2.
+`run.py` executes the cells of `part2/Part2.ipynb` and saves the outputs in the notebook; you can also run the notebook directly with `part2/` as working directory. The code validates the recordings, computes the Part 1 features for all 27 subjects, runs the experiments (`experiments.py`), and checks every result again (`checks.py`, `verify_outputs.py`); any failed assertion invalidates the run. Every fit uses Part 1's tuned settings (learning rate 0.3, 300 rounds, 7 leaves, at least 50 windows per leaf); nothing is re-tuned on Part 2 data, and the test subject is never in the training set. Run time is about 8 minutes with 18 workers.
 
 - `part2/results/` holds every window, prediction, metric and check as CSV/JSON; `part2/cache/` holds features and model checkpoints, reused on a rerun when the inputs and code are unchanged; `part2/figures/` holds the figures. All three are regenerated and not tracked.
 - The report figure is `figures/Part2_Generalization.pdf` (a copy of `part2/figures/Part2_Generalization.pdf`).

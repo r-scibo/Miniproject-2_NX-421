@@ -63,7 +63,7 @@ Parts 2 and 3 keep their computations in Python modules next to the notebook (`r
 Each part is independent. Run each notebook from its own folder (all cells), or from the command line:
 
 1. `01_part1_classification.ipynb` (about 10 min on 14 cores). Figures go to `01_part1_classification/figures/`.
-2. `cd 02_part2_generalisation && P2_JOBS=8 python -B -X utf8 run.py` (`P2_JOBS` = parallel workers; about 3 min with 18). Results go to `results/`, model checkpoints to `cache/` and figures to `figures/` in that folder. Every result is checked again at the end; a failed assertion invalidates the run.
+2. `cd 02_part2_generalisation && P2_JOBS=8 python -B -X utf8 run.py` (`P2_JOBS` = parallel workers; about 8 min with 18). Results go to `results/`, model checkpoints to `cache/` and figures to `figures/` in that folder. Every result is checked again at the end; a failed assertion invalidates the run.
 3. `cd 03_part3_regression && python -B -X utf8 run.py` (about 2 min). Results go to `results/` and figures to `figures/`. `report_figures.py` redraws the two report figures from the saved results (needs Arial).
 """
 
