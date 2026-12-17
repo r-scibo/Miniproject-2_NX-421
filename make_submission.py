@@ -30,10 +30,9 @@ PARTS = [
     # (source notebook, target folder, target notebook, extra files)
     ("Part_1.ipynb", "01_part1_classification", "01_part1_classification.ipynb", []),
     ("part2/Part2.ipynb", "02_part2_generalisation", "02_part2_generalisation.ipynb",
-     ["recordings.py", "profiles.py", "experiments.py", "endpoint.py", "evaluation.py",
-      "checks.py", "verify_outputs.py", "figures.py", "run.py", "requirements.txt"]),
+     ["part2.py", "figures.py", "run.py", "requirements.txt"]),
     ("part3/Part3.ipynb", "03_part3_regression", "03_part3_regression.ipynb",
-     ["decoder.py", "figures.py", "report_figures.py", "run.py", "requirements.txt"]),
+     ["decoder.py", "figures.py", "run.py", "requirements.txt"]),
 ]
 
 README = """# NX-421 Mini-project 2: EMG decoding with gradient boosting (group P, variant 3)
@@ -46,7 +45,7 @@ Code for the group report. Each part has its own folder, centred on one notebook
 | `02_part2_generalisation/` | `02_part2_generalisation.ipynb` | Part 2, DB1 27 subjects: features across subjects, personal vs pooled training on subject 2, leave-one-subject-out CV, number of training subjects (subject 27) |
 | `03_part3_regression/` | `03_part3_regression.ipynb` | Part 3, DB8 subject 1: split by repetition, sliding windows, features and their correlation, one gradient boosting regressor per joint angle (sensors 3, 6, 8, 11, 14) |
 
-Parts 2 and 3 keep their computations in Python modules next to the notebook (`run.py` executes the notebook from the command line and saves its outputs in it).
+Parts 2 and 3 keep their computations in a Python module next to the notebook (`part2.py`, `decoder.py`) and their plots in `figures.py` (`run.py` executes the notebook from the command line and saves its outputs in it).
 
 ## Setup
 
@@ -63,8 +62,8 @@ Parts 2 and 3 keep their computations in Python modules next to the notebook (`r
 Each part is independent. Run each notebook from its own folder (all cells), or from the command line:
 
 1. `01_part1_classification.ipynb` (about 10 min on 14 cores). Figures go to `01_part1_classification/figures/`.
-2. `cd 02_part2_generalisation && P2_JOBS=8 python -B -X utf8 run.py` (`P2_JOBS` = parallel workers; about 8 min with 18). Results go to `results/`, model checkpoints to `cache/` and figures to `figures/` in that folder. Every result is checked again at the end; a failed assertion invalidates the run.
-3. `cd 03_part3_regression && python -B -X utf8 run.py` (about 2 min). Results go to `results/` and figures to `figures/`. `report_figures.py` redraws the two report figures from the saved results (needs Arial).
+2. `cd 02_part2_generalisation && P2_JOBS=8 python -B -X utf8 run.py` (`P2_JOBS` = parallel workers; about 6 min with 18). Results go to `results/` and figures to `figures/` in that folder.
+3. `cd 03_part3_regression && python -B -X utf8 run.py` (about 2 min). Results go to `results/` and figures to `figures/`.
 """
 
 

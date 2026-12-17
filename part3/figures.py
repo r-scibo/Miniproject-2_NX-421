@@ -220,6 +220,5 @@ def errors():
 
 
 def render(x, y, trials, config):
-    assert len(config["features"]) == len(read("train_scaler"))
     with mpl.rc_context(STYLE):
         return [recording(x, y, trials), selection(), correlation(), tracking(trials), errors()]

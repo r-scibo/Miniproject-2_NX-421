@@ -1,4 +1,4 @@
-"""Vector plots. Inputs are the same CSV records used for numerical checks."""
+"""Figures (PDF and PNG) drawn from the result CSVs."""
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -6,7 +6,7 @@ from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 
-from recordings import FIG, LABELS, OUT
+from part2 import FIG, LABELS, OUT
 
 NAVY, ORANGE, GREEN, INK = "#163F65", "#BD490F", "#007B72", "#172F44"
 GREY = "#47647A"
@@ -60,10 +60,6 @@ def summary():
     seq = pop[pop.order=="ascending"].sort_values("k")
     mix = pd.read_csv(OUT/"order_stats.csv").query("subset=='matched'").sort_values("k")
     count, cm = matrix("fixed")
-    # Export the exact plotted values in long form.
-    values = []
-    def series(panel, name, xx, yy):
-        values.extend((panel,name,i,float(v)) for i,v in zip(xx,yy))
     width, height = 510, 133
     fig = plt.figure(figsize=(width/72,height/72))
     def box(x,y,w,h):
@@ -89,7 +85,6 @@ def summary():
     ax.hlines(ypos, f.across,f.within,color="#BCD1D6",lw=1.4)
     for name,color,marker in [("within",GREEN,"o"),("across",ORANGE,"s")]:
         ax.scatter(f[name],ypos,color=color,marker=marker,s=16,zorder=3)
-        series("A",name,f.feature,f[name])
     ax.set_yticks(ypos,f.feature)
     ax.tick_params(axis="y",length=0)
     ax.set(ylim=(5.6,-.6),xlim=(0,1.04),xlabel="Mean Pearson r")
@@ -104,8 +99,6 @@ def summary():
     ax.set_xticks([0,3,7,11],[1,4,8,12])
     ax.set_yticks([0,3,7,11],[1,4,8,12])
     ax.set_xlabel("Predicted ID")
-    for i in range(12):
-        series("B",f"true_{i+1}",np.arange(1,13),cm[i])
     for spine in ax.spines.values():
         spine.set_visible(False)
 
@@ -113,16 +106,12 @@ def summary():
     ax.vlines(p.subject,100*p.fixed,100*p.personal,color="#B9CDD5",lw=.85)
     for name,color,marker in [("personal",GREEN,"o"),("fixed",ORANGE,"s")]:
         ax.scatter(p.subject,p[name]*100,color=color,marker=marker,s=8,zorder=3)
-        series("C",name,p.subject,p[name]*100)
     ax.set(xlim=(0,28),ylim=(0,100),xlabel="Held-out subject",yticks=[0,25,50,75,100])
     ax.set_xticks([1,7,14,21,27])
     ax.grid(axis="y")
     ax.axhline(100/12,color=GREY,ls=":",lw=.9)
 
     ax=box(390,26,116,77)
-    for col in ["mean","min","max"]:
-        series("D",col,mix.k,100*mix[col])
-    series("D","ascending",seq.k,100*seq.accuracy)
     ax.fill_between(mix.k.to_numpy(),100*mix["min"].to_numpy(),100*mix["max"].to_numpy(),color="#F9E0CE")
     ax.plot(mix.k,100*mix["mean"],color=ORANGE,lw=1.25,ls="--")
     ax.plot(seq.k,100*seq.accuracy,color=NAVY,lw=1.1,marker="o",ms=2.3)
@@ -131,7 +120,6 @@ def summary():
     ax.set_yticks(np.arange(0,ymax+1,5))
     ax.grid(axis="y")
     ax.axhline(100/12,color=GREY,ls=":",lw=.9)
-    pd.DataFrame(values,columns=["panel","series","x","value"]).to_csv(OUT/"figure_data.csv",index=False)
     save(fig,"Part2_Generalization")
 
 

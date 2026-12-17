@@ -15,7 +15,7 @@ Two conda environments, both created the same way on macOS, Linux or Windows (wi
 
 | Environment | File | Used for |
 |---|---|---|
-| `nx421-mp2` | `environment.yml` (Python 3.12) | Part 1, the Part 3 report figures |
+| `nx421-mp2` | `environment.yml` (Python 3.12) | Part 1 |
 | `nx421-mp2-py310` | `environment-py310.yml` (Python 3.10) | Parts 2 and 3 |
 
 ```bash
@@ -47,14 +47,14 @@ mamba activate nx421-mp2-py310
 P2_JOBS=8 python -B -X utf8 part2/run.py      # P2_JOBS = parallel workers (default 2)
 ```
 
-`run.py` executes the cells of `part2/Part2.ipynb` and saves the outputs in the notebook; you can also run the notebook directly with `part2/` as working directory. The code validates the recordings, computes the Part 1 features for all 27 subjects, runs the experiments (`experiments.py`), and checks every result again (`checks.py`, `verify_outputs.py`); any failed assertion invalidates the run. Every fit uses Part 1's tuned settings (learning rate 0.3, 300 rounds, 7 leaves, at least 50 windows per leaf); nothing is re-tuned on Part 2 data, and the test subject is never in the training set. Run time is about 8 minutes with 18 workers.
+`run.py` executes the cells of `part2/Part2.ipynb` and saves the outputs in the notebook; you can also run the notebook directly with `part2/` as working directory. `part2.py` holds the computations (recordings and features for all 27 subjects, profiles, experiments, metrics), `figures.py` the plots. Every fit uses Part 1's tuned settings (learning rate 0.3, 300 rounds, 7 leaves, at least 50 windows per leaf); nothing is re-tuned on Part 2 data, and assertions check that the test subject is never in the training set. Run time is about 6 minutes with 18 workers.
 
-- `part2/results/` holds every window, prediction, metric and check as CSV/JSON; `part2/cache/` holds features and model checkpoints, reused on a rerun when the inputs and code are unchanged; `part2/figures/` holds the figures. All three are regenerated and not tracked.
-- The report figure is `figures/Part2_Generalization.pdf` (a copy of `part2/figures/Part2_Generalization.pdf`).
+- `part2/results/` holds the predictions, metrics and descriptive tables as CSV; `part2/figures/` holds the figures. Both are regenerated and not tracked.
+- The report figure is `report/figures/Part2_Generalization.pdf`.
 
 ## Part 3 · DB8 joint angle regression
 
-Part 3 runs independently of Parts 1 and 2 (about 2 minutes). The decoder checks the expected file size and recording structure of the MAT file.
+Part 3 runs independently of Parts 1 and 2 (about 2 minutes).
 
 ```bash
 mamba activate nx421-mp2-py310
@@ -63,20 +63,9 @@ python -B -X utf8 part3/run.py
 
 `run.py` executes all eight code cells of `part3/Part3.ipynb` in order, without plot windows, and saves the outputs in the notebook. You can also open the notebook in Jupyter or VS Code, select the `nx421-mp2-py310` kernel, set the working directory to `part3/` and run all cells. The notebook checks the recording and establishes the split, selects timing and features, tunes the regressors and smoother, freezes the settings, refits on repetitions 1–8, evaluates repetitions 9–10, and generates figures.
 
-- `part3/results/` contains the selected settings and checksum (`frozen.json`, `frozen.sha256`), test predictions (`test_predictions.csv`), scores (`evaluation.json`, `metrics.csv`) and diagnostics (`checks.json` and CSV tables). Mean test R² is 0.804 and mean RMSE 13.53 calibrated glove units (reproduced on Windows and macOS).
-- `part3/figures/` contains PNG and PDF versions of the recording, validation, feature correlations, tracking and stability plots.
+- `part3/results/` contains the predictions (`test_predictions.csv`, `validation_predictions.csv`), scores (`metrics.csv`) and the tables behind the figures and the report's diagnostics. Mean test R² is 0.804 and mean RMSE 13.53 calibrated glove units.
+- `part3/figures/` contains PNG and PDF versions of the recording, validation, feature correlations, tracking and stability plots; the report uses `01_recording`, `03_correlation` and `04_tracking`.
 - `run.py` saves the outputs in `part3/Part3.ipynb`. Reruns replace the generated files in these locations.
-
-### Reproduce the two compact report figures
-
-`part3/report_figures.py` reads the DB8 MAT file and the saved `trials.csv`, `pairs_selected.csv`, `correlations_selected.csv` and `test_predictions.csv`, and performs no model fitting. Run it after Part 3, in the main environment (it needs Arial installed):
-
-```bash
-mamba activate nx421-mp2
-python -B -X utf8 part3/report_figures.py      # options: --results <dir>, --data <path>
-```
-
-It writes `Part3_2P_Recording.pdf` and `Part3_2P_Tracking.pdf` to the ignored `part3/figures/` directory. LaTeX reads the approved copies in the top-level `figures/` directory; regenerated copies render identically to them (PDF bytes can differ across systems).
 
 ## Course hand-in
 
